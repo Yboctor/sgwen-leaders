@@ -115,10 +115,13 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
         <label class="f"><span>آخر إجازة تأهيل (المؤهل الكشفى)</span><select name="scoutQual" data-opts="scoutQual"></select></label>
         <label class="f"><span>تاريخ إصدار المؤهل</span><input name="scoutQualDate" type="date"></label>
       </div>
-      <h3 style="font-size:1rem">الدراسات التدريبية</h3>
-      <div class="tablewrap"><table><thead><tr><th>الدراسة</th><th>التاريخ</th><th>جهة التدريب</th><th>ملاحظات</th></tr></thead><tbody id="studies"></tbody></table></div>
-      <h3 style="font-size:1rem">آخر المعسكرات</h3>
-      <div class="tablewrap"><table><thead><tr><th>المعسكر</th><th>التاريخ</th><th>المكان</th><th>ملاحظات</th></tr></thead><tbody id="camps"></tbody></table></div>
+      <div class="f" style="margin-top:.6rem"><span>شهادة آخر مؤهل (صورة أو PDF)</span>
+        <div class="row" style="align-items:center"><span class="muted" id="certCurNote">لا توجد شهادة</span>
+          <label class="b">رفع الشهادة <input type="file" accept="image/*,application/pdf" data-certf="cur" class="vh"></label></div></div>
+      <h3 style="font-size:1rem">مؤهلات سابقة (اختيارى)</h3>
+      <p class="muted" style="margin:.2rem 0">الأهم هو آخر مؤهل أعلاه. يمكنك إضافة المؤهلات الأقدم مع تاريخها وشهادتها.</p>
+      <div id="oldQuals"></div>
+      <button class="b" type="button" id="btnAddQual">+ إضافة مؤهل سابق</button>
     </section>
 
     <section class="card">
@@ -171,6 +174,15 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
   <form method="dialog" class="row" style="justify-content:space-between;margin-top:.6rem">
     <button class="b" value="cancel">إلغاء</button>
     <button class="b p" value="shot" id="camShot">📸 التقاط</button>
+  </form>
+</dialog>
+<dialog id="dlgShot" aria-labelledby="shotTitle">
+  <h1 id="shotTitle">صورة البطاقة</h1>
+  <p class="muted" style="margin:0 0 .5rem">تم قص البطاقة على حوافها وتعديلها تلقائياً. تأكد أنها كاملة وواضحة.</p>
+  <img id="shotImg" alt="البطاقة بعد القص" style="width:100%;border-radius:8px;border:1px solid var(--line);display:block">
+  <form method="dialog" class="row" style="justify-content:space-between;margin-top:.6rem;flex-wrap:wrap;gap:.5rem">
+    <span class="row" style="gap:.5rem"><button class="b" value="cancel">إلغاء</button><button class="b" type="button" id="shotFlip">قلب ١٨٠°</button><button class="b" value="manual">قص يدوى</button></span>
+    <button class="b p" value="ok" autofocus>استخدام الصورة</button>
   </form>
 </dialog>
 <dialog id="dlgCrop" aria-labelledby="cropTitle">
@@ -229,6 +241,34 @@ const say = (el, cls, text) => { el.className = "msg " + cls; el.textContent = t
 
 /* ---------- step 1: national ID (+ mobile) ---------- */
 let NID = "", ON_FILE = {}; const FILES = { photo: null, idFront: null, idBack: null };
+/* qualifications: the latest one's certificate, and earlier ones [{qual, date, keep: fileId on file | null, file: new Blob | null}] */
+let CERT_CUR = null, OLDQ = [];
+async function certBlob(f) {
+  if (f.type === "application/pdf" || /\.pdf$/i.test(f.name)) { if (f.size > 5e6) throw new Error("ملف PDF أكبر من ٥ ميجا — صوّر الشهادة بدلاً منه"); return f.slice(0, f.size, "application/pdf"); }
+  const bmp = await createImageBitmap(f, { imageOrientation: "from-image" }), s = Math.min(1, 2000 / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s); const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+  return canvasBlob(c);
+}
+const certLabel = (blob, onFile) => blob ? `✔ ${blob.type === "application/pdf" ? "ملف PDF" : "صورة"} جديدة (${Math.round(blob.size / 1024)} ك.ب)` : onFile ? "✔ لدينا شهادة محفوظة — ارفع جديدة لاستبدالها" : "لا توجد شهادة";
+function renderQuals() {
+  $("#certCurNote").textContent = certLabel(CERT_CUR, ON_FILE.scoutQualCert);
+  $("#oldQuals").innerHTML = OLDQ.map((q, i) => { const opts = [...new Set([q.qual, ...(OPTIONS.scoutQual || [])].filter(Boolean))];
+    return `<div class="grid" data-oq="${i}" style="border:1px dashed var(--line);border-radius:8px;padding:.5rem;margin:.4rem 0">
+      <label class="f"><span>المؤهل ${i + 1}</span><select data-oqk="qual"><option value="">—</option>${opts.map(o => `<option${o === q.qual ? " selected" : ""}>${esc(o)}</option>`).join("")}</select></label>
+      <label class="f"><span>تاريخ إصدار المؤهل</span><input type="date" data-oqk="date" value="${esc(q.date || "")}"></label>
+      <div class="f"><span>الشهادة (صورة أو PDF)</span><div class="row" style="align-items:center"><span class="muted">${certLabel(q.file, q.keep)}</span>
+        <label class="b">رفع <input type="file" accept="image/*,application/pdf" data-certf="${i}" class="vh"></label>
+        <button class="b" type="button" data-oqdel="${i}" aria-label="حذف المؤهل ${i + 1}">✕ حذف</button></div></div></div>`; }).join("");
+}
+$("#btnAddQual").addEventListener("click", () => { OLDQ.push({ qual: "", date: "", keep: null, file: null }); renderQuals(); $(`[data-oq="${OLDQ.length - 1}"] select`)?.focus(); });
+$("#oldQuals").addEventListener("input", e => { const k = e.target.dataset.oqk; if (k) OLDQ[+e.target.closest("[data-oq]").dataset.oq][k] = e.target.value; });
+$("#oldQuals").addEventListener("click", e => { const b = e.target.closest("[data-oqdel]"); if (b) { OLDQ.splice(+b.dataset.oqdel, 1); renderQuals(); } });
+document.addEventListener("change", async e => {
+  const inp = e.target.closest("input[data-certf]"); if (!inp || !inp.files[0]) return;
+  const f = inp.files[0], k = inp.dataset.certf; inp.value = "";
+  try { const blob = await certBlob(f); if (k === "cur") CERT_CUR = blob; else OLDQ[+k].file = blob; renderQuals(); }
+  catch (err) { say($("#submitMsg"), "e", err.message || "تعذرت قراءة الشهادة"); }
+});
 for (const sel of document.querySelectorAll("select[data-opts]")) sel.innerHTML = `<option value="">—</option>` + (OPTIONS[sel.dataset.opts] || []).map(o => `<option>${esc(o)}</option>`).join("");
 function rowsHtml(kind, list) {
   const keys = kind === "studies" ? ["course", "date", "place", "notes"] : ["name", "date", "place", "notes"];
@@ -282,7 +322,7 @@ function openMain(nid, r, mobile) {
   F.elements.nid.value = nid;
   for (const el of F.querySelectorAll("[name]")) if (el.name !== "nid" && el.name in d) el.tagName === "SELECT" ? setSelect(el, d[el.name]) : el.value = d[el.name];
   if (!F.elements.mobile.value) F.elements.mobile.value = mobile;
-  $("#studies").innerHTML = rowsHtml("studies", d.studies); $("#camps").innerHTML = rowsHtml("camps", d.camps);
+  CERT_CUR = null; OLDQ = (d.oldQuals || []).map(q => ({ qual: q.qual || "", date: q.date || "", keep: q.cert?.fileId || null, file: null })); renderQuals();
   for (const k of Object.keys(FILES)) $("#pv-" + k).innerHTML = `<span class="muted">${ON_FILE[k] ? "✔ لدينا صورة محفوظة — اختر صورة جديدة لاستبدالها" : "لا توجد صورة"}</span>`;
   // personal photo on file: shown, with the button offering to replace it
   if (r.photo?.b64) $("#pv-photo").innerHTML = `<img src="data:${esc(r.photo.mime)};base64,${r.photo.b64}" alt="صورتك المسجلة لدينا">`;
@@ -328,7 +368,7 @@ document.addEventListener("change", async e => {
   const inp = e.target.closest("input[data-file]"); if (!inp || !inp.files[0]) return;
   const k = inp.dataset.file, file = inp.files[0]; inp.value = "";
   try {
-    const blob = k === "photo" ? await photoFromFile(file) : await cropCard(file);
+    const blob = k === "photo" ? await photoFromFile(file) : await cardFrom(file);
     if (!blob) return;
     FILES[k] = blob; showPreview(k, blob);
     if (k === "photo" && ON_FILE.photo) $("#photoNote").textContent = "الصورة الجديدة — ستحل محل القديمة بعد المراجعة";
@@ -398,6 +438,7 @@ function detectCard(src, hint) {
   if (idx.length < 50) return null;
   const mean = strongSum / idx.length, cx = w / 2, cy = h / 2, R = Math.ceil(Math.hypot(w, h) / 2) + 2, N = 2 * R + 1, minSide = 0.18 * Math.min(w, h);
   const GH = new Float32Array(N * N), GV = new Float32Array(N * N), PH = new Float32Array(N * (N + 1)), PV = new Float32Array(N * (N + 1)), profH = new Float32Array(N), profV = new Float32Array(N);
+  const SPREAD = [0.25, 0.5, 0.8, 1, 0.8, 0.5, 0.25];
   const hc = hint && { x: hint.x * S - cx, y: hint.y * S - cy, w: hint.w * S, h: hint.h * S };
   // the best card-shaped rectangle when the card is tilted by `tilt` degrees
   function rectAt(tilt) {
@@ -408,8 +449,9 @@ function detectCard(src, hint) {
       const u = Math.round((x - cx) * co + (y - cy) * si) + R, v = Math.round(-(x - cx) * si + (y - cy) * co) + R;
       const d = Math.abs((((ang[i] - th) % Math.PI) + Math.PI * 1.5) % Math.PI - Math.PI / 2); // 0: gradient along u (an edge across u)
       const m = Math.min(mag[i], mean * 3);
-      if (d < tol) { GV[v * N + u] += m; GV[v * N + u - 1] += m / 2; GV[v * N + u + 1] += m / 2; }
-      else if (Math.PI / 2 - d < tol) { GH[v * N + u] += m; GH[(v - 1) * N + u] += m / 2; GH[(v + 1) * N + u] += m / 2; }
+      // spread ±3 px: an angled shot makes opposite sides slightly non-parallel; the exact borders are fitted later (cardCorners)
+      if (d < tol) { for (let k = -3; k <= 3; k++) GV[v * N + u + k] += m * SPREAD[k + 3]; }
+      else if (Math.PI / 2 - d < tol) { for (let k = -3; k <= 3; k++) GH[(v + k) * N + u] += m * SPREAD[k + 3]; }
     }
     for (let v = 0; v < N; v++) { const o = v * (N + 1); for (let u = 0; u < N; u++) { PH[o + u + 1] = PH[o + u] + GH[v * N + u]; profH[v] += GH[v * N + u]; } }
     for (let u = 0; u < N; u++) { const o = u * (N + 1); for (let v = 0; v < N; v++) { PV[o + v + 1] = PV[o + v] + GV[v * N + u]; profV[u] += GV[v * N + u]; } }
@@ -419,7 +461,7 @@ function detectCard(src, hint) {
     const colFill = (u, v1, v2) => (PV[u * (N + 1) + v2 + 1] - PV[u * (N + 1) + v1]) / ((v2 - v1 + 1) * mean);
     // the hint (camera frame) in these coordinates, as an axis-aligned box around its centre
     const hs = hc && (() => { const mx = hc.x + hc.w / 2, my = hc.y + hc.h / 2, hu = mx * co + my * si + R, hv = -mx * si + my * co + R; return { u1: hu - hc.w / 2, u2: hu + hc.w / 2, v1: hv - hc.h / 2, v2: hv + hc.h / 2 }; })();
-    let best = null;
+    const all = [];
     for (let a = 0; a < pH.length; a++) for (let b = a + 1; b < pH.length; b++) {
       const v1 = Math.min(pH[a], pH[b]), v2 = Math.max(pH[a], pH[b]), H = v2 - v1; if (H < minSide) continue;
       const top = [], bot = [];
@@ -431,17 +473,129 @@ function detectCard(src, hint) {
         const lo = Math.min(...e); if (lo < 0.3) continue;
         let score = (lo + (e[0] + e[1] + e[2] + e[3]) / 4) / 2 * (1 - off) * (1 + 0.25 * (W * H) / (w * h));
         if (hs) { const ix = Math.max(0, Math.min(u2, hs.u2) - Math.max(u1, hs.u1)), iy = Math.max(0, Math.min(v2, hs.v2) - Math.max(v1, hs.v1)), inter = ix * iy; score *= 0.7 + 0.6 * inter / (W * H + (hs.u2 - hs.u1) * (hs.v2 - hs.v1) - inter); }
-        if (!best || score > best.score) best = { score, u1, u2, v1, v2, portrait: port < land, tilt, co, si };
+        all.push({ score, u1, u2, v1, v2, portrait: port < land, tilt, co, si });
       }
     }
-    return best;
+    return all.sort((x, y) => y.score - x.score).slice(0, 40);
   }
-  let best = null;
-  for (let t = -15; t <= 15; t += 1.5) { const r = rectAt(t); if (r && (!best || r.score > best.score)) best = r; }
-  if (best) for (const t of [best.tilt - 0.75, best.tilt - 0.4, best.tilt + 0.4, best.tilt + 0.75]) { if (Math.abs(t) > 15) continue; const r = rectAt(t); if (r && r.score > best.score) best = r; }
-  if (!best || best.score < 0.5) return null;
+  let cands = [];
+  for (let t = -15; t <= 15; t += 1.5) cands.push(...rectAt(t));
+  if (!cands.length) return null;
+  let best = cands.reduce((x, y) => y.score > x.score ? y : x);
+  for (const t of [best.tilt - 0.75, best.tilt - 0.4, best.tilt + 0.4, best.tilt + 0.75]) if (Math.abs(t) <= 15) cands.push(...rectAt(t));
+  best = cands.reduce((x, y) => y.score > x.score ? y : x);
+  if (best.score < 0.5) return null;
+  // a card holds smaller rectangles (photo, text block), never the reverse: a valid rectangle around the best one is the card
+  const corners = c => [[c.u1, c.v1], [c.u2, c.v1], [c.u2, c.v2], [c.u1, c.v2]].map(([u, v]) => [(u - R) * c.co - (v - R) * c.si, (u - R) * c.si + (v - R) * c.co]);
+  const inside = (pt, c, m) => { const u = pt[0] * c.co + pt[1] * c.si + R, v = -pt[0] * c.si + pt[1] * c.co + R; return u > c.u1 - m && u < c.u2 + m && v > c.v1 - m && v < c.v2 + m; };
+  const area = c => (c.u2 - c.u1) * (c.v2 - c.v1), bc = corners(best);
+  const outer = cands.filter(c => c.score >= best.score * 0.45 && Math.abs(c.tilt - best.tilt) <= 6 && area(c) > area(best) * 1.4 && bc.every(pt => inside(pt, c, 4)));
+  if (outer.length) best = outer.reduce((x, y) => area(y) > area(x) || (area(y) === area(x) && y.score > x.score) ? y : x);
   const uc = ((best.u1 + best.u2) / 2 - R) / S, vc = ((best.v1 + best.v2) / 2 - R) / S;
   return { tilt: best.tilt, cx: uc * best.co - vc * best.si, cy: uc * best.si + vc * best.co, W: (best.u2 - best.u1) / S, H: (best.v2 - best.v1) / S, portrait: best.portrait, score: best.score };
+}
+/* ---------- the card's four borders, each fitted on its own (the phone is rarely exactly parallel to the card),
+   then the card is straightened with a perspective correction. d: the rectangle from detectCard. ---------- */
+function cardCorners(src, d) {
+  const S = Math.min(1, 900 / Math.max(src.width, src.height)), w = Math.round(src.width * S), h = Math.round(src.height * S);
+  const cvs = document.createElement("canvas"); cvs.width = w; cvs.height = h;
+  const g = cvs.getContext("2d", { willReadFrequently: true }); g.drawImage(src, 0, 0, w, h);
+  const px = g.getImageData(0, 0, w, h).data, gray = new Float32Array(w * h), bl = new Float32Array(w * h), gx = new Float32Array(w * h), gy = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) gray[i] = px[i * 4] * 0.299 + px[i * 4 + 1] * 0.587 + px[i * 4 + 2] * 0.114;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { let t = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) t += gray[(y + j) * w + x + i]; bl[y * w + x] = t / 9; }
+  let sum = 0, n = 0;
+  for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) {
+    const a = (dx, dy) => bl[(y + dy) * w + x + dx], i = y * w + x;
+    gx[i] = a(1, -1) + 2 * a(1, 0) + a(1, 1) - a(-1, -1) - 2 * a(-1, 0) - a(-1, 1);
+    gy[i] = a(-1, 1) + 2 * a(0, 1) + a(1, 1) - a(-1, -1) - 2 * a(0, -1) - a(1, -1);
+    const m = Math.hypot(gx[i], gy[i]); if (m > 20) { sum += m; n++; }
+  }
+  const cap = 3 * (n ? sum / n : 50);
+  // rectangle corners (scaled): TL, TR, BR, BL in the photo's own orientation
+  const t = d.tilt * Math.PI / 180, e1 = [Math.cos(t), Math.sin(t)], e2 = [-Math.sin(t), Math.cos(t)], c = [(d.cx + src.width / 2) * S, (d.cy + src.height / 2) * S];
+  const P = (a, b) => [c[0] + (a * d.W / 2 * e1[0] + b * d.H / 2 * e2[0]) * S, c[1] + (a * d.W / 2 * e1[1] + b * d.H / 2 * e2[1]) * S];
+  const rect = [P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)], r = Math.round(0.11 * Math.min(d.W, d.H) * S);
+  // edge strength along a line, counting only gradients across the line
+  function lineScore(A, B) {
+    const dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L; let s = 0;
+    for (let k = 0; k <= 60; k++) {
+      const f = 0.1 + 0.8 * k / 60, x = Math.round(A[0] + dx * f), y = Math.round(A[1] + dy * f);
+      if (x < 2 || y < 2 || x >= w - 2 || y >= h - 2) continue;
+      const i = y * w + x, m = Math.hypot(gx[i], gy[i]); if (m < 1) continue;
+      if (Math.abs((gx[i] * nx + gy[i] * ny) / m) > 0.85) s += Math.min(m, cap);
+    }
+    return s / 61;
+  }
+  const lines = [];
+  for (let side = 0; side < 4; side++) {
+    const A = rect[side], B = rect[(side + 1) % 4], dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy), nx = -dy / L, ny = dx / L;
+    let best = { s: -1, A, B };
+    for (let oa = -r; oa <= r; oa += 2) for (let ob = -r; ob <= r; ob += 2) {
+      const a = [A[0] + nx * oa, A[1] + ny * oa], b = [B[0] + nx * ob, B[1] + ny * ob], s = lineScore(a, b);
+      if (s > best.s) best = { s, A: a, B: b, oa, ob };
+    }
+    // fine step around the coarse best
+    for (let oa = best.oa - 1; oa <= best.oa + 1; oa++) for (let ob = best.ob - 1; ob <= best.ob + 1; ob++) {
+      const a = [A[0] + nx * oa, A[1] + ny * oa], b = [B[0] + nx * ob, B[1] + ny * ob], s = lineScore(a, b);
+      if (s > best.s) best = { s, A: a, B: b, oa, ob };
+    }
+    lines.push(best);
+  }
+  const meet = (l1, l2) => { // intersection of two lines
+    const [x1, y1] = l1.A, [x2, y2] = l1.B, [x3, y3] = l2.A, [x4, y4] = l2.B, den = (x1 - x2) * (y3 - y4) - (y1 - y2) * (x3 - x4);
+    if (Math.abs(den) < 1e-6) return null; const u = ((x1 - x3) * (y3 - y4) - (y1 - y3) * (x3 - x4)) / den; return [x1 + u * (x2 - x1), y1 + u * (y2 - y1)];
+  };
+  const q = [meet(lines[3], lines[0]), meet(lines[0], lines[1]), meet(lines[1], lines[2]), meet(lines[2], lines[3])];
+  if (q.some(p => !p)) return null;
+  // sanity: every corner close to the rectangle's, corners at roughly right angles, edges really found
+  const far = q.some((p, i) => Math.hypot(p[0] - rect[i][0], p[1] - rect[i][1]) > r * 1.6);
+  const angOk = q.every((p, i) => { const a = q[(i + 3) % 4], b = q[(i + 1) % 4], v1 = [a[0] - p[0], a[1] - p[1]], v2 = [b[0] - p[0], b[1] - p[1]]; const cs = (v1[0] * v2[0] + v1[1] * v2[1]) / (Math.hypot(...v1) * Math.hypot(...v2)); return Math.abs(cs) < 0.26; });
+  const weak = Math.min(...lines.map(l => l.s)) < 0.25 * cap / 3;
+  if (far || !angOk || weak) return null;
+  return q.map(p => [p[0] / S, p[1] / S]);
+}
+/* perspective warp: src quad (TL, TR, BR, BL in src pixels) → OUT_W × OUT_H card */
+function warpCard(src, q) {
+  const s = Math.min(1, 2600 / Math.max(src.width, src.height)), sw = Math.round(src.width * s), sh = Math.round(src.height * s);
+  const sc = document.createElement("canvas"); sc.width = sw; sc.height = sh; const sg = sc.getContext("2d", { willReadFrequently: true }); sg.drawImage(src, 0, 0, sw, sh);
+  const sp = sg.getImageData(0, 0, sw, sh).data, Q = q.map(([x, y]) => [x * s, y * s]);
+  // homography from output (u, v) to source (x, y): solve the 8 unknowns
+  const U = [[0, 0], [OUT_W, 0], [OUT_W, OUT_H], [0, OUT_H]], M = [], V = [];
+  for (let i = 0; i < 4; i++) { const [u, v] = U[i], [x, y] = Q[i]; M.push([u, v, 1, 0, 0, 0, -u * x, -v * x]); V.push(x); M.push([0, 0, 0, u, v, 1, -u * y, -v * y]); V.push(y); }
+  for (let i = 0; i < 8; i++) { let p = i; for (let j = i + 1; j < 8; j++) if (Math.abs(M[j][i]) > Math.abs(M[p][i])) p = j; [M[i], M[p]] = [M[p], M[i]]; [V[i], V[p]] = [V[p], V[i]];
+    for (let j = 0; j < 8; j++) if (j !== i) { const f = M[j][i] / M[i][i]; for (let k = i; k < 8; k++) M[j][k] -= f * M[i][k]; V[j] -= f * V[i]; } }
+  const H = V.map((v, i) => v / M[i][i]);
+  const out = document.createElement("canvas"); out.width = OUT_W; out.height = OUT_H; const og = out.getContext("2d"), img = og.createImageData(OUT_W, OUT_H), op = img.data;
+  for (let v = 0; v < OUT_H; v++) for (let u = 0; u < OUT_W; u++) {
+    const z = H[6] * u + H[7] * v + 1, x = (H[0] * u + H[1] * v + H[2]) / z, y = (H[3] * u + H[4] * v + H[5]) / z, o = (v * OUT_W + u) * 4;
+    const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+    if (x0 < 0 || y0 < 0 || x0 >= sw - 1 || y0 >= sh - 1) { op[o] = op[o + 1] = op[o + 2] = 255; op[o + 3] = 255; continue; }
+    const i00 = (y0 * sw + x0) * 4, i10 = i00 + 4, i01 = i00 + sw * 4, i11 = i01 + 4;
+    for (let ch = 0; ch < 3; ch++) op[o + ch] = (sp[i00 + ch] * (1 - fx) + sp[i10 + ch] * fx) * (1 - fy) + (sp[i01 + ch] * (1 - fx) + sp[i11 + ch] * fx) * fy;
+    op[o + 3] = 255;
+  }
+  og.putImageData(img, 0, 0); return out;
+}
+/* an ID photo (file or camera picture) → the finished card: automatic when the borders are found, else the manual cropper */
+async function cardFrom(file, hint = null) {
+  const bmp = file instanceof Blob ? await createImageBitmap(file, { imageOrientation: "from-image" }) : file;
+  let q = null;
+  try {
+    const okHint = hint && [hint.x, hint.y, hint.w, hint.h].every(Number.isFinite) && hint.w > 0 && hint.h > 0 ? hint : null;
+    const d = detectCard(bmp, okHint);
+    if (d) { q = cardCorners(bmp, d); if (q && d.portrait) q = [q[3], q[0], q[1], q[2]]; } // upright card: turn so the long side is across
+  } catch (e) { q = null; }
+  if (!q) return cropCard(bmp, hint);
+  let cv = warpCard(bmp, q);
+  const sd = $("#dlgShot"), show = () => { $("#shotImg").src = cv.toDataURL("image/jpeg", 0.85); };
+  show();
+  const flip = () => { const c2 = document.createElement("canvas"); c2.width = cv.width; c2.height = cv.height; const g2 = c2.getContext("2d"); g2.translate(c2.width, c2.height); g2.rotate(Math.PI); g2.drawImage(cv, 0, 0); cv = c2; show(); };
+  $("#shotFlip").onclick = flip;
+  sd.returnValue = ""; sd.showModal();
+  const how = await new Promise(res => sd.addEventListener("close", () => res(sd.returnValue), { once: true }));
+  if (how === "ok") return canvasBlob(cv);
+  if (how === "manual") return cropCard(bmp, hint);
+  return null;
 }
 /* put a found card (or the camera frame) exactly into the crop frame */
 function applyCard(d) {
@@ -509,7 +663,7 @@ document.addEventListener("click", async e => {
   try { got = await cameraShot(); }
   catch (err) { stopCam(); if (camDlg.open) camDlg.close(); fallback.click(); return; } // not allowed here: the phone's camera app instead
   if (!got) return;
-  try { const blob = await cropCard(got.bmp, got.hint); if (blob) { FILES[k] = blob; showPreview(k, blob); } }
+  try { const blob = await cardFrom(got.bmp, got.hint); if (blob) { FILES[k] = blob; showPreview(k, blob); } }
   catch (err) { say($("#submitMsg"), "e", "تعذرت قراءة الصورة: " + err.message); }
 });
 const live = t => { $("#cropLive").textContent = t; setTimeout(() => { if ($("#cropLive").textContent === t) $("#cropLive").textContent = ""; }, 1200); };
@@ -556,9 +710,11 @@ $("#formMain").addEventListener("submit", async e => {
   const data = {};
   for (const x of F.querySelectorAll("[name]")) if (x.name !== "nid") data[x.name] = x.value.trim();
   data.mobile = fixMobile(data.mobile); data.phone = digits(data.phone);
-  for (const kind of ["studies", "camps"]) { data[kind] = [{}, {}]; for (const x of F.querySelectorAll(`[data-arr="${kind}"]`)) data[kind][+x.dataset.i][x.dataset.k] = x.value.trim(); }
+  data.oldQuals = OLDQ.filter(q => q.qual || q.date || q.keep || q.file).map(q => ({ qual: q.qual, date: q.date, keep: q.file ? null : q.keep }));
   const files = {};
   for (const [k, blob] of Object.entries(FILES)) if (blob) files[k] = { mime: "image/jpeg", b64: await bytesToB64(blob) };
+  if (CERT_CUR) files.scoutQualCert = { mime: CERT_CUR.type || "image/jpeg", b64: await bytesToB64(CERT_CUR) };
+  { let j = 0; for (const q of OLDQ.filter(q => q.qual || q.date || q.keep || q.file)) { if (q.file) files["oldQual" + j] = { mime: q.file.type || "image/jpeg", b64: await bytesToB64(q.file) }; j++; } }
   const btn = $("#btnSubmit"); btn.disabled = true; say($("#submitMsg"), "i", "جارٍ الإرسال… لا تغلق الصفحة");
   try {
     const r = await call("submit", { nid: NID, data, files });
