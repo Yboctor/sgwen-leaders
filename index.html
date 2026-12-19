@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SGWEN — بيانات القادة</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--ink:#1d2330;--muted:#5d6676;--line:#d9dde4;--accent:#0b5cad;--ok:#1d7a3e;--bad:#b42318;--warn:#8a5a00}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.6 system-ui,"Segoe UI",Tahoma,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:#0d2340;color:#fff;padding:1rem}
+header h1{margin:0;font-size:1.2rem}
+header p{margin:.2rem 0 0;opacity:.85;font-size:.92rem}
+main{max-width:760px;margin:0 auto;padding:1rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:1rem;margin-bottom:1rem}
+h2{font-size:1.1rem;margin:0 0 .6rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:.7rem 1rem}
+label.f{display:flex;flex-direction:column;gap:.25rem;font-size:.92rem;color:var(--muted)}
+label.f > :is(input,select){font:inherit;color:var(--ink);padding:.55rem .6rem;border:1px solid var(--line);border-radius:8px;background:#fff;min-height:44px}
+label.f.req > span::after{content:" *";color:var(--bad)}
+.ltr{direction:ltr;text-align:left}
+.b{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:.55rem 1rem;min-height:44px;cursor:pointer}
+.b.p{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.b:disabled{opacity:.55;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
+.muted{color:var(--muted);font-size:.9rem}
+.msg{padding:.6rem .8rem;border-radius:8px;margin:.5rem 0;font-size:.95rem}
+.msg.i{background:#eaf2fb}.msg.ok{background:#e7f6ec;color:var(--ok)}.msg.e{background:#fdecea;color:var(--bad)}.msg.w{background:#fff6e0;color:var(--warn)}
+.msg:empty{display:none}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+td,th{border-bottom:1px solid var(--line);padding:.3rem;text-align:start;vertical-align:top}
+td :is(input,select){width:100%;font:inherit;padding:.45rem;border:1px solid var(--line);border-radius:6px;min-height:40px}
+.tablewrap{overflow-x:auto}
+.ids{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:1rem}
+.idbox{border:1px dashed var(--line);border-radius:10px;padding:.6rem;text-align:center}
+.idbox .pv{aspect-ratio:85.6/54;border-radius:8px;background:#fafbfc;display:grid;place-items:center;overflow:hidden;margin-bottom:.5rem;border:1px solid var(--line)}
+.idbox .pv img{width:100%;height:100%;object-fit:cover}
+.photo .pv{aspect-ratio:4/5;max-width:160px;margin-inline:auto}
+.explain{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin:.4rem 0 .6rem}
+.explain figure{margin:0;text-align:center;font-size:.88rem}
+.explain svg{width:100%;height:auto;border-radius:8px;border:1px solid var(--line)}
+.explain .good figcaption{color:var(--ok);font-weight:600}.explain .bad figcaption{color:var(--bad);font-weight:600}
+ul.tips{margin:.2rem 0;padding-inline-start:1.2rem;font-size:.92rem}
+dialog:modal{overscroll-behavior:contain;width:min(720px,96vw);max-height:96vh;border:1px solid var(--line);border-radius:12px;padding:1rem}
+dialog::backdrop{background:rgb(0 0 0 / .5);overflow:hidden;overscroll-behavior:contain}
+dialog h1{font-size:1.15rem;margin:0 0 .4rem}
+.cropbox{display:block;width:100%;padding:0;border:0;background:#222;border-radius:8px;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
+.cropbox.dragging{cursor:grabbing}
+.cropbox:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.cropbox canvas{display:block;width:100%;height:auto}
+.controls{display:grid;grid-template-columns:auto 1fr;gap:.3rem .8rem;align-items:center;margin:.6rem 0;font-size:.92rem}
+.controls input[type=range]{width:100%;accent-color:var(--accent)}
+.pan{display:inline-grid;grid-template-columns:repeat(3,40px);gap:2px}
+.pan .b{min-height:36px;padding:0}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+[hidden]{display:none!important}
+@media (hover:hover) and (pointer:fine){.cam{display:none}}
+#dlgCam{width:min(560px,100vw - 1rem);padding:.8rem}
+.cam-view{position:relative;aspect-ratio:3/4;max-height:68vh;margin-inline:auto;background:#000;border-radius:10px;overflow:hidden}
+.cam-view video{width:100%;height:100%;object-fit:cover;display:block}
+.cam-frame{position:absolute;inset-inline-start:7%;width:86%;top:50%;translate:0 -50%;aspect-ratio:85.6/54;border:3px solid #fff;border-radius:4%/6%;box-shadow:0 0 0 100vmax rgb(0 0 0 / .5);transition:border-color .2s}
+.cam-frame.ok{border-color:#2ecc71}
+#camHint.ok{color:#1e8e4e;font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <h1>استمارة بيانات القادة — كشافة ومرشدات وادى النيل</h1>
+  <p>أدخل بياناتك أو حدّثها. لا تُعتمد التعديلات إلا بعد مراجعة السكرتارية.</p>
+</header>
+<main>
+  <section class="card" id="stepId">
+    <h2>١. الرقم القومى</h2>
+    <form id="formCheck" class="grid" novalidate>
+      <label class="f req"><span>الرقم القومى (١٤ رقم)</span><input name="nid" class="ltr" inputmode="numeric" autocomplete="off" maxlength="14" required autofocus></label>
+      <div class="row" style="align-self:end"><button class="b p" type="submit">بحث</button></div>
+    </form>
+    <p class="muted" id="checkHelp">اكتب رقمك القومى: إن كانت بياناتك مسجلة لدينا ستدخل لمراجعتها وتعديلها، وإن لم تكن مسجلاً تملأ بياناتك من جديد.</p>
+    <form id="formLogin" class="grid" novalidate hidden>
+      <p style="grid-column:1/-1;margin:0">بياناتك مسجلة لدينا. للدخول اكتب رقم الموبايل المسجل: <b class="ltr" id="maskOut" style="display:inline-block;letter-spacing:.05em"></b></p>
+      <label class="f req"><span>رقم الموبايل</span><input name="mobile" class="ltr" inputmode="tel" autocomplete="tel" maxlength="14" required></label>
+      <div class="row" style="align-self:end"><button class="b p" type="submit">دخول</button><button class="b" type="button" id="btnOtherId">رقم قومى آخر</button></div>
+    </form>
+    <div class="msg" id="lookupMsg" role="status"></div>
+    <button class="b" type="button" id="btnFresh" hidden>تغيّر رقمى — أدخل بياناتى من جديد</button>
+  </section>
+
+  <form id="formMain" hidden novalidate>
+    <div class="msg" id="mainInfo" role="status"></div>
+    <section class="card">
+      <h2>٢. البيانات الشخصية</h2>
+      <div class="grid">
+        <label class="f"><span>الرقم القومى</span><input name="nid" class="ltr" readonly></label>
+        <label class="f req"><span>الاسم رباعى بالعربية</span><input name="nameAr" required autocomplete="name"></label>
+        <label class="f"><span>الاسم بالإنجليزية</span><input name="nameEn" dir="ltr" autocomplete="off"></label>
+        <label class="f req"><span>تاريخ إصدار البطاقة</span><input name="idIssueDate" type="date" required aria-describedby="expiryInfo"></label>
+        <p class="muted" id="expiryInfo" style="margin:0;align-self:end" aria-live="polite"></p>
+        <label class="f"><span>محل الميلاد</span><input name="birthPlace"></label>
+        <label class="f req"><span>محل الإقامة (العنوان بالتفصيل)</span><input name="address" required autocomplete="street-address"></label>
+        <label class="f req"><span>الموبايل</span><input name="mobile" class="ltr" inputmode="tel" required autocomplete="tel"></label>
+        <label class="f"><span>تليفون أرضى</span><input name="phone" class="ltr" inputmode="tel"></label>
+        <label class="f"><span>البريد الشخصى</span><input name="emailPersonal" type="email" dir="ltr" autocomplete="email"></label>
+        <label class="f"><span>البريد الكشفى</span><input name="emailScout" type="email" dir="ltr"></label>
+        <label class="f"><span>الوظيفة الحالية</span><input name="job"></label>
+        <label class="f"><span>القطاع التابع له</span><select name="jobSector" data-opts="jobSector"></select></label>
+        <label class="f"><span>آخر مؤهل علمى</span><input name="qualification"></label>
+        <label class="f"><span>تاريخ المؤهل</span><input name="qualDate" type="date"></label>
+        <label class="f"><span>جهة التخرج</span><input name="gradFrom"></label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>٣. البيانات الكشفية</h2>
+      <div class="grid">
+        <label class="f"><span>آخر إجازة تأهيل (المؤهل الكشفى)</span><select name="scoutQual" data-opts="scoutQual"></select></label>
+        <label class="f"><span>تاريخ إصدار المؤهل</span><input name="scoutQualDate" type="date"></label>
+      </div>
+      <h3 style="font-size:1rem">الدراسات التدريبية</h3>
+      <div class="tablewrap"><table><thead><tr><th>الدراسة</th><th>التاريخ</th><th>جهة التدريب</th><th>ملاحظات</th></tr></thead><tbody id="studies"></tbody></table></div>
+      <h3 style="font-size:1rem">آخر المعسكرات</h3>
+      <div class="tablewrap"><table><thead><tr><th>المعسكر</th><th>التاريخ</th><th>المكان</th><th>ملاحظات</th></tr></thead><tbody id="camps"></tbody></table></div>
+    </section>
+
+    <section class="card">
+      <h2>٤. الصورة الشخصية وصورة البطاقة</h2>
+      <div class="ids">
+        <div class="idbox photo"><div class="pv" id="pv-photo"><span class="muted">لا توجد صورة</span></div>
+          <b>صورة شخصية حديثة</b><p class="muted" style="margin:.2rem 0" id="photoNote">خلفية فاتحة، الوجه واضح</p>
+          <div class="row" style="justify-content:center"><label class="b cam">📷 تصوير <input type="file" accept="image/*" capture="user" data-file="photo" class="vh"></label>
+          <label class="b" id="photoBtn">اختيار صورة <input type="file" accept="image/*" data-file="photo" class="vh"></label></div></div>
+      </div>
+      <h3 style="font-size:1rem;margin-top:1rem">البطاقة — الوجه والظهر</h3>
+      <div class="explain" aria-hidden="true">
+        <figure class="good"><svg viewBox="0 0 160 101"><rect width="160" height="101" fill="#e9eef5"/><rect x="2" y="2" width="156" height="97" rx="6" fill="#fff" stroke="#9aa7b8"/><rect x="10" y="12" width="34" height="42" rx="3" fill="#cfd8e3"/><g fill="#9aa7b8"><rect x="54" y="14" width="90" height="7" rx="2"/><rect x="54" y="28" width="70" height="7" rx="2"/><rect x="54" y="42" width="80" height="7" rx="2"/><rect x="10" y="72" width="134" height="9" rx="2"/></g></svg>
+          <figcaption>✔ صحيح: البطاقة وحدها تملأ الإطار</figcaption></figure>
+        <figure class="bad"><svg viewBox="0 0 160 101"><rect width="160" height="101" fill="#b98a5a"/><g transform="rotate(-12 80 50)"><rect x="45" y="30" width="70" height="44" rx="4" fill="#fff" stroke="#777"/><rect x="50" y="36" width="15" height="19" fill="#cfd8e3"/><g fill="#aaa"><rect x="70" y="38" width="38" height="4"/><rect x="70" y="46" width="30" height="4"/><rect x="50" y="62" width="58" height="4"/></g></g><ellipse cx="122" cy="76" rx="16" ry="9" fill="#e0b48f"/></svg>
+          <figcaption>✘ خطأ: خلفية أو أصابع أو صورة مائلة</figcaption></figure>
+      </div>
+      <ul class="tips">
+        <li>صوّر البطاقة على سطح مستوٍ في إضاءة جيدة، بدون فلاش يلمع على البطاقة.</li>
+        <li>بعد اختيار الصورة سيظهر إطار القص: حرّك الصورة وكبّرها حتى تملأ <b>حواف البطاقة</b> الإطار تماماً، وعدّل الميل إن لزم.</li>
+        <li>تأكد أن كل الأرقام والكتابة واضحة ومقروءة.</li>
+      </ul>
+      <div class="ids">
+        <div class="idbox"><div class="pv" id="pv-idFront"><span class="muted">لا توجد صورة</span></div><b>البطاقة — الوجه</b><br>
+          <div class="row" style="justify-content:center"><button type="button" class="b cam" data-cam="idFront">📷 تصوير</button><input type="file" accept="image/*" capture="environment" data-file="idFront" data-camfallback="idFront" class="vh" tabindex="-1" aria-hidden="true">
+          <label class="b">اختيار من الصور <input type="file" accept="image/*" data-file="idFront" class="vh"></label></div></div>
+        <div class="idbox"><div class="pv" id="pv-idBack"><span class="muted">لا توجد صورة</span></div><b>البطاقة — الظهر</b><br>
+          <div class="row" style="justify-content:center"><button type="button" class="b cam" data-cam="idBack">📷 تصوير</button><input type="file" accept="image/*" capture="environment" data-file="idBack" data-camfallback="idBack" class="vh" tabindex="-1" aria-hidden="true">
+          <label class="b">اختيار من الصور <input type="file" accept="image/*" data-file="idBack" class="vh"></label></div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="msg" id="submitMsg" role="status"></div>
+      <div class="row"><button class="b p" type="submit" id="btnSubmit">إرسال البيانات للمراجعة</button>
+        <button class="b" type="button" id="btnBack">رجوع</button></div>
+    </section>
+  </form>
+
+  <section class="card" id="done" hidden>
+    <h2>تم الإرسال ✔</h2>
+    <p id="doneText">وصلت بياناتك للسكرتارية وهى الآن في انتظار المراجعة. يمكنك فتح الاستمارة مرة أخرى للتعديل قبل الاعتماد.</p>
+  </section>
+</main>
+
+<dialog id="dlgCam" aria-labelledby="camTitle">
+  <h1 id="camTitle">تصوير البطاقة</h1>
+  <p class="muted" style="margin:0 0 .5rem" id="camHint" aria-live="polite">ضع البطاقة داخل الإطار على سطح داكن، بإضاءة جيدة وبدون انعكاس.</p>
+  <div class="cam-view" id="camView"><video id="camVideo" playsinline muted autoplay></video><div class="cam-frame" id="camFrame"></div></div>
+  <form method="dialog" class="row" style="justify-content:space-between;margin-top:.6rem">
+    <button class="b" value="cancel">إلغاء</button>
+    <button class="b p" value="shot" id="camShot">📸 التقاط</button>
+  </form>
+</dialog>
+<dialog id="dlgCrop" aria-labelledby="cropTitle">
+  <h1 id="cropTitle">قص صورة البطاقة</h1>
+  <p class="muted" style="margin:0 0 .5rem" id="cropAuto" aria-live="polite">اجعل حواف البطاقة على حواف الإطار الأبيض تماماً.</p>
+  <button type="button" class="cropbox" id="cropBox" aria-label="منطقة القص. اسحب لتحريك الصورة، أو استخدم الأسهم للتحريك وعلامتى + و − للتكبير والتصغير."><canvas id="cropCanvas"></canvas></button>
+  <div class="vh" aria-live="polite" id="cropLive"></div>
+  <div class="controls">
+    <label for="cropZoom">تكبير</label><input type="range" id="cropZoom" min="0.5" max="5" step="0.01" value="1">
+    <label for="cropTilt">الميل</label><input type="range" id="cropTilt" min="-15" max="15" step="0.5" value="0">
+    <span>تحريك</span>
+    <div class="row" style="gap:1rem">
+      <div class="pan" role="group" aria-label="تحريك الصورة">
+        <span></span><button class="b" type="button" data-pan="0,-1" aria-label="لأعلى">↑</button><span></span>
+        <button class="b" type="button" data-pan="1,0" aria-label="لليمين">→</button><span></span><button class="b" type="button" data-pan="-1,0" aria-label="لليسار">←</button>
+        <span></span><button class="b" type="button" data-pan="0,1" aria-label="لأسفل">↓</button><span></span>
+      </div>
+      <button class="b" type="button" id="cropRotate">تدوير ٩٠°</button>
+      <button class="b" type="button" id="cropAutoBtn">ضبط تلقائى</button>
+    </div>
+  </div>
+  <form method="dialog" class="row" style="justify-content:flex-end">
+    <button class="b" value="cancel">إلغاء</button>
+    <button class="b p" value="ok" autofocus>استخدام الصورة</button>
+  </form>
+</dialog>
+
+<script>
+"use strict";
+const OPTIONS = {"jobSector": ["قطاع حكومى", "قطاع خاص", "قطاع عام", "قطاع أعمال", "لا يوجد", "بالمعاش"], "scoutQual": ["لا يوجد", "تحت التأهيل", "الأولية", "مساعد قائد وحده كشفية", "قائد وحده كشفية (الخشبية)", "مساعد قائد تدريب كشفي (الأهلية)", "قائد تدريب كشفي (الدولية)"], "studies": ["لا يوجد", "الأولية", "دراسة مساعد قائد وحده كشفية", "دراسة قائد وحده كشفية (الخشبية)", "دراسة مساعد قائد التدريب كشفى (الأهلية)", "دراسة قائد تدريب كشفى (الدولية)"]};
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const digits = s => String(s ?? "").replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x6f0)).replace(/\D/g, "");
+const fixMobile = s => { const d = digits(s); return /^1[0125]\d{8}$/.test(d) ? "0" + d : d; };
+const pad2 = n => String(n).padStart(2, "0");
+const ERR = { BAD_ID: "الرقم القومى غير صحيح", TOO_MANY: "محاولات كثيرة — حاول مرة أخرى بعد ساعة", NO_NAME: "اكتب الاسم بالعربية", BAD_MOBILE: "رقم الموبايل غير صحيح", BAD_FILE: "ملف الصورة غير مقبول" };
+// on GitHub Pages the page posts to the Apps Script backend; opened from Apps Script itself it uses google.script.run
+const API_URL = "https://script.google.com/macros/s/AKfycbwK-zx1mOePgWcKzcd-1wDr-DBjQvyRdEx_AlQ-lMppN7D68R55vR14Vy_2kyswou8K_g/exec";
+const errText = m => { m = String(m || ""); const k = Object.keys(ERR).find(x => m.includes(x)); return k ? ERR[k] : "تعذر الاتصال، حاول مرة أخرى (" + m + ")"; };
+async function call(action, data) {
+  if (window.google?.script?.run) return new Promise((res, rej) => google.script.run.withSuccessHandler(r => res(JSON.parse(r))).withFailureHandler(e => rej(new Error(errText(e?.message || e)))).formApi(action, JSON.stringify(data)));
+  if (!/^https:/.test(API_URL)) throw new Error("افتح الاستمارة من رابطها");
+  let r;
+  try { r = await (await fetch(API_URL, { method: "POST", body: JSON.stringify({ action, data }) })).json(); } // text/plain: no preflight
+  catch (e) { throw new Error("تعذر الاتصال — تأكد من الإنترنت وحاول مرة أخرى"); }
+  if (r.error) throw new Error(errText(r.error));
+  return r.value;
+}
+function nidInfo(n) {
+  if (!/^[23]\d{13}$/.test(n)) return null;
+  const y = (n[0] === "2" ? 1900 : 2000) + +n.slice(1, 3), m = +n.slice(3, 5), d = +n.slice(5, 7), dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+  return { birth: `${y}-${pad2(m)}-${pad2(d)}`, male: +n[12] % 2 === 1 };
+}
+const say = (el, cls, text) => { el.className = "msg " + cls; el.textContent = text; };
+
+/* ---------- step 1: national ID (+ mobile) ---------- */
+let NID = "", ON_FILE = {}; const FILES = { photo: null, idFront: null, idBack: null };
+for (const sel of document.querySelectorAll("select[data-opts]")) sel.innerHTML = `<option value="">—</option>` + (OPTIONS[sel.dataset.opts] || []).map(o => `<option>${esc(o)}</option>`).join("");
+function rowsHtml(kind, list) {
+  const keys = kind === "studies" ? ["course", "date", "place", "notes"] : ["name", "date", "place", "notes"];
+  return [0, 1].map(i => { const x = list?.[i] || {};
+    return `<tr>${keys.map(k => { const v = x[k] || "", lab = `${kind === "studies" ? "الدراسة" : "المعسكر"} ${i + 1} — ${{ course: "الدراسة", name: "المعسكر", date: "التاريخ", place: kind === "studies" ? "جهة التدريب" : "المكان", notes: "ملاحظات" }[k]}`;
+      if (k === "course") { const opts = [...new Set([v, ...(OPTIONS.studies || [])].filter(Boolean))]; return `<td><select data-arr="${kind}" data-i="${i}" data-k="${k}" aria-label="${lab}"><option value="">—</option>${opts.map(o => `<option${o === v ? " selected" : ""}>${esc(o)}</option>`).join("")}</select></td>`; }
+      return `<td><input data-arr="${kind}" data-i="${i}" data-k="${k}" aria-label="${lab}"${k === "date" ? ' type="date"' : ""} value="${esc(v)}"></td>`; }).join("")}</tr>`; }).join("");
+}
+function setSelect(sel, v) { if (v && ![...sel.options].some(o => o.value === v)) sel.insertAdjacentHTML("beforeend", `<option>${esc(v)}</option>`); sel.value = v || ""; }
+/* step 1a: search by national ID — registered → ask for the mobile on file (shown masked); not registered → new form */
+let CHECK_NID = "";
+function showCheck() { $("#formCheck").hidden = false; $("#checkHelp").hidden = false; $("#formLogin").hidden = true; $("#btnFresh").hidden = true; FRESH = null; say($("#lookupMsg"), "", ""); $("#formCheck").elements.nid.focus(); }
+$("#formCheck").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target.elements, nid = digits(f.nid.value), btn = e.submitter || f[1];
+  if (!nidInfo(nid)) { say($("#lookupMsg"), "e", "الرقم القومى يجب أن يكون ١٤ رقماً صحيحاً يبدأ بـ ٢ أو ٣"); f.nid.focus(); return; }
+  btn.disabled = true; say($("#lookupMsg"), "i", "جارٍ البحث…");
+  try {
+    const r = await call("check", { nid });
+    say($("#lookupMsg"), "", "");
+    if (!r.registered) { FRESH = null; openMain(nid, { verified: false }, ""); return; }
+    CHECK_NID = nid;
+    $("#maskOut").textContent = r.mask || "(غير مسجل)";
+    $("#formCheck").hidden = true; $("#checkHelp").hidden = true; $("#formLogin").hidden = false; $("#formLogin").reset();
+    if (!r.mask) { say($("#lookupMsg"), "w", "لا يوجد رقم موبايل مسجل لك للتحقق — أدخل بياناتك من جديد وستراجعها السكرتارية."); $("#btnFresh").hidden = false; FRESH = { nid, mobile: "" }; }
+    $("#formLogin").elements.mobile.focus();
+  } catch (err) { say($("#lookupMsg"), "e", err.message); }
+  finally { btn.disabled = false; }
+});
+/* step 1b: log in with the mobile on file */
+$("#formLogin").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target.elements, mobile = fixMobile(f.mobile.value), btn = e.submitter || f[1];
+  if (!/^01[0125]\d{8}$/.test(mobile)) { say($("#lookupMsg"), "e", "اكتب رقم الموبايل كاملاً (١١ رقم يبدأ بـ 01)"); f.mobile.focus(); return; }
+  btn.disabled = true; say($("#lookupMsg"), "i", "جارٍ الدخول…");
+  try {
+    const r = await call("lookup", { nid: CHECK_NID, mobile });
+    if (!r.verified) {
+      say($("#lookupMsg"), "e", `الرقم غير مطابق للمسجل لدينا (${$("#maskOut").textContent}). إن تغيّر رقمك اضغط الزر بالأسفل.`);
+      $("#btnFresh").hidden = false; FRESH = { nid: CHECK_NID, mobile }; f.mobile.select(); return;
+    }
+    say($("#lookupMsg"), "", ""); FRESH = null; openMain(CHECK_NID, r, mobile);
+  } catch (err) { say($("#lookupMsg"), "e", err.message); }
+  finally { btn.disabled = false; }
+});
+$("#btnOtherId").addEventListener("click", showCheck);
+function openMain(nid, r, mobile) {
+  NID = nid; ON_FILE = r.files || {}; Object.keys(FILES).forEach(k => FILES[k] = null);
+  const F = $("#formMain"), d = r.data || {};
+  F.reset();
+  F.elements.nid.value = nid;
+  for (const el of F.querySelectorAll("[name]")) if (el.name !== "nid" && el.name in d) el.tagName === "SELECT" ? setSelect(el, d[el.name]) : el.value = d[el.name];
+  if (!F.elements.mobile.value) F.elements.mobile.value = mobile;
+  $("#studies").innerHTML = rowsHtml("studies", d.studies); $("#camps").innerHTML = rowsHtml("camps", d.camps);
+  for (const k of Object.keys(FILES)) $("#pv-" + k).innerHTML = `<span class="muted">${ON_FILE[k] ? "✔ لدينا صورة محفوظة — اختر صورة جديدة لاستبدالها" : "لا توجد صورة"}</span>`;
+  // personal photo on file: shown, with the button offering to replace it
+  if (r.photo?.b64) $("#pv-photo").innerHTML = `<img src="data:${esc(r.photo.mime)};base64,${r.photo.b64}" alt="صورتك المسجلة لدينا">`;
+  for (const k of ["idFront", "idBack"]) { const im = r.images?.[k]; if (im?.b64) $("#pv-" + k).innerHTML = `<img src="data:${esc(im.mime)};base64,${im.b64}" alt="${k === "idFront" ? "وجه" : "ظهر"} البطاقة المسجل لدينا">`; }
+  $("#photoNote").textContent = r.photo?.b64 ? "صورتك المسجلة لدينا — يمكنك استبدالها بصورة أحدث" : "خلفية فاتحة، الوجه واضح";
+  $("#photoBtn").firstChild.textContent = ON_FILE.photo ? "استبدال من الصور " : "اختيار صورة ";
+  say($("#mainInfo"), r.verified ? "ok" : "i", r.verified
+    ? (r.pending ? "وجدنا بياناتك وتعديلاً سابقاً لم يُراجع بعد. راجع البيانات وعدّل ما تريد ثم أرسل." : "وجدنا بياناتك. راجعها وعدّل أو أضف ما ينقص ثم أرسل.")
+    : FRESH ? "املأ بياناتك كاملة برقمك الجديد، وستراجعها السكرتارية قبل اعتمادها." : "هذا الرقم القومى غير مسجل لدينا. املأ بياناتك وستراجعها السكرتارية.");
+  showExpiry();
+  $("#stepId").hidden = true; F.hidden = false; $("#done").hidden = true; say($("#submitMsg"), "", "");
+  F.elements.nameAr.focus();
+}
+let FRESH = null;
+$("#btnFresh").addEventListener("click", () => { if (FRESH) openMain(FRESH.nid, { verified: false }, FRESH.mobile); });
+$("#btnBack").addEventListener("click", () => { $("#formMain").hidden = true; $("#stepId").hidden = false; showCheck(); });
+
+/* ID card: valid 7 years from its issue date */
+function expiryOf(issue) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(issue || ""); return m ? `${+m[1] + 7}-${m[2]}-${m[3]}` : ""; }
+function showExpiry() {
+  const v = $("#formMain").elements.idIssueDate.value, ex = expiryOf(v), out = $("#expiryInfo"), today = new Date().toISOString().slice(0, 10);
+  out.style.color = "";
+  if (!ex) { out.textContent = "البطاقة صالحة ٧ سنوات من تاريخ الإصدار"; return; }
+  if (v > today) { out.textContent = "تاريخ الإصدار في المستقبل — راجعه"; out.style.color = "var(--bad)"; return; }
+  const [y, m, d] = ex.split("-");
+  if (ex < today) { out.textContent = `البطاقة انتهت في ${d}/${m}/${y} — من فضلك جدّدها`; out.style.color = "var(--bad)"; }
+  else out.textContent = `تنتهى البطاقة في ${d}/${m}/${y}`;
+}
+$("#formMain").elements.idIssueDate.addEventListener("input", showExpiry);
+
+/* ---------- images ---------- */
+const bytesToB64 = async blob => { const b = new Uint8Array(await blob.arrayBuffer()); let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
+function canvasBlob(c) { return new Promise(r => c.toBlob(r, "image/jpeg", 0.86)); }
+function showPreview(k, blob) { const u = URL.createObjectURL(blob); $("#pv-" + k).innerHTML = `<img src="${u}" alt="">`; }
+async function photoFromFile(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+  const s = Math.min(1, 900 / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
+  c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+  const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+  return canvasBlob(c);
+}
+document.addEventListener("change", async e => {
+  const inp = e.target.closest("input[data-file]"); if (!inp || !inp.files[0]) return;
+  const k = inp.dataset.file, file = inp.files[0]; inp.value = "";
+  try {
+    const blob = k === "photo" ? await photoFromFile(file) : await cropCard(file);
+    if (!blob) return;
+    FILES[k] = blob; showPreview(k, blob);
+    if (k === "photo" && ON_FILE.photo) $("#photoNote").textContent = "الصورة الجديدة — ستحل محل القديمة بعد المراجعة";
+  } catch (err) { say($("#submitMsg"), "e", "تعذرت قراءة الصورة: " + err.message); }
+});
+
+/* ---------- ID card cropper: a card-shaped frame (85.6 × 54 mm); the photo moves, zooms and tilts under it ---------- */
+const CARD = 85.6 / 54, OUT_W = 1200, OUT_H = Math.round(OUT_W / CARD);
+const C = { bmp: null, rot: 0, tilt: 0, zoom: 1, px: 0, py: 0, det: null, flip: false, hint: null }; // px/py: pan as a fraction of the frame width
+const cv = $("#cropCanvas"), box = $("#cropBox"), dlg = $("#dlgCrop");
+function frame() { const W = cv.width, H = cv.height, fw = W * 0.86, fh = fw / CARD; return { W, H, fw, fh, x: (W - fw) / 2, y: (H - fh) / 2 }; }
+function baseScale(fw, fh) { const r = C.rot % 2, w = r ? C.bmp.height : C.bmp.width, h = r ? C.bmp.width : C.bmp.height; return Math.max(fw / w, fh / h); }
+function drawPhoto(g, cx, cy, fw, fh) {
+  g.save(); g.translate(cx + C.px * fw, cy + C.py * fw); g.rotate((C.rot * 90 + C.tilt) * Math.PI / 180);
+  const s = baseScale(fw, fh) * C.zoom; g.scale(s, s); g.drawImage(C.bmp, -C.bmp.width / 2, -C.bmp.height / 2); g.restore();
+}
+function drawCrop() {
+  const dpr = devicePixelRatio || 1, w = box.clientWidth || 600;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(w * dpr * 0.72);
+  const F = frame(), g = cv.getContext("2d");
+  g.fillStyle = "#222"; g.fillRect(0, 0, F.W, F.H);
+  drawPhoto(g, F.W / 2, F.H / 2, F.fw, F.fh);
+  g.fillStyle = "rgb(0 0 0 / .55)"; // darken outside the card frame
+  g.beginPath(); g.rect(0, 0, F.W, F.H); g.roundRect(F.x, F.y, F.fw, F.fh, F.fw * 0.04); g.fill("evenodd");
+  g.strokeStyle = "#fff"; g.lineWidth = 2 * dpr; g.beginPath(); g.roundRect(F.x, F.y, F.fw, F.fh, F.fw * 0.04); g.stroke();
+}
+function cropCard(file, hint = null) {
+  return new Promise(async (resolve, reject) => {
+    try { C.bmp = file instanceof Blob ? await createImageBitmap(file, { imageOrientation: "from-image" }) : file; } catch (e) { return reject(e); }
+    Object.assign(C, { rot: C.bmp.height > C.bmp.width * 1.15 ? 1 : 0, tilt: 0, zoom: 1, px: 0, py: 0, hint }); // portrait photo of a card: start turned
+    $("#cropZoom").value = 1; $("#cropTilt").value = 0;
+    try { autoCard(hint); } catch (e) { $("#cropAuto").textContent = "اجعل حواف البطاقة على حواف الإطار الأبيض تماماً."; }
+    dlg.returnValue = ""; dlg.showModal(); requestAnimationFrame(drawCrop);
+    dlg.addEventListener("close", async () => {
+      const ok = dlg.returnValue === "ok"; dlg.returnValue = "";
+      if (!ok) return resolve(null);
+      const out = document.createElement("canvas"); out.width = OUT_W; out.height = OUT_H;
+      const g = out.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, OUT_W, OUT_H);
+      drawPhoto(g, OUT_W / 2, OUT_H / 2, OUT_W, OUT_H);
+      resolve(await canvasBlob(out));
+    }, { once: true });
+  });
+}
+/* ---------- automatic card finding: the card's straight edges (tilt up to ±15°), its size and position.
+   Works on a small copy: edge strength (Sobel) → main tilt → in tilted coordinates, the best rectangle with the
+   card's proportions whose four sides run along strong edges. hint: preferred area (the camera frame), in src pixels. ---------- */
+function detectCard(src, hint) {
+  if (hint && ![hint.x, hint.y, hint.w, hint.h].every(Number.isFinite) || hint && (hint.w <= 0 || hint.h <= 0)) hint = null;
+  const S = Math.min(1, 420 / Math.max(src.width, src.height));
+  const w = Math.max(16, Math.round(src.width * S)), h = Math.max(16, Math.round(src.height * S));
+  const cvs = document.createElement("canvas"); cvs.width = w; cvs.height = h;
+  const g = cvs.getContext("2d", { willReadFrequently: true }); g.drawImage(src, 0, 0, w, h);
+  const px = g.getImageData(0, 0, w, h).data, gray = new Float32Array(w * h), bl = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) gray[i] = px[i * 4] * 0.299 + px[i * 4 + 1] * 0.587 + px[i * 4 + 2] * 0.114;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { let t = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) t += gray[(y + j) * w + x + i]; bl[y * w + x] = t / 9; }
+  const mag = new Float32Array(w * h), ang = new Float32Array(w * h);
+  for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) {
+    const a = (dx, dy) => bl[(y + dy) * w + x + dx];
+    const gx = a(1, -1) + 2 * a(1, 0) + a(1, 1) - a(-1, -1) - 2 * a(-1, 0) - a(-1, 1);
+    const gy = a(-1, 1) + 2 * a(0, 1) + a(1, 1) - a(-1, -1) - 2 * a(0, -1) - a(1, -1);
+    mag[y * w + x] = Math.hypot(gx, gy); ang[y * w + x] = Math.atan2(gy, gx);
+  }
+  // strong pixels: the top ~12% of edge strength
+  const sorted = Float32Array.from(mag).sort(), thr = Math.max(20, sorted[Math.floor(sorted.length * 0.88)]);
+  const idx = []; let strongSum = 0;
+  for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) { const i = y * w + x; if (mag[i] >= thr) { idx.push(i); strongSum += mag[i]; } }
+  if (idx.length < 50) return null;
+  const mean = strongSum / idx.length, cx = w / 2, cy = h / 2, R = Math.ceil(Math.hypot(w, h) / 2) + 2, N = 2 * R + 1, minSide = 0.18 * Math.min(w, h);
+  const GH = new Float32Array(N * N), GV = new Float32Array(N * N), PH = new Float32Array(N * (N + 1)), PV = new Float32Array(N * (N + 1)), profH = new Float32Array(N), profV = new Float32Array(N);
+  const hc = hint && { x: hint.x * S - cx, y: hint.y * S - cy, w: hint.w * S, h: hint.h * S };
+  // the best card-shaped rectangle when the card is tilted by `tilt` degrees
+  function rectAt(tilt) {
+    const th = tilt * Math.PI / 180, co = Math.cos(th), si = Math.sin(th), tol = 9 * Math.PI / 180;
+    GH.fill(0); GV.fill(0); profH.fill(0); profV.fill(0);
+    for (const i of idx) {
+      const x = i % w, y = (i - x) / w;
+      const u = Math.round((x - cx) * co + (y - cy) * si) + R, v = Math.round(-(x - cx) * si + (y - cy) * co) + R;
+      const d = Math.abs((((ang[i] - th) % Math.PI) + Math.PI * 1.5) % Math.PI - Math.PI / 2); // 0: gradient along u (an edge across u)
+      const m = Math.min(mag[i], mean * 3);
+      if (d < tol) { GV[v * N + u] += m; GV[v * N + u - 1] += m / 2; GV[v * N + u + 1] += m / 2; }
+      else if (Math.PI / 2 - d < tol) { GH[v * N + u] += m; GH[(v - 1) * N + u] += m / 2; GH[(v + 1) * N + u] += m / 2; }
+    }
+    for (let v = 0; v < N; v++) { const o = v * (N + 1); for (let u = 0; u < N; u++) { PH[o + u + 1] = PH[o + u] + GH[v * N + u]; profH[v] += GH[v * N + u]; } }
+    for (let u = 0; u < N; u++) { const o = u * (N + 1); for (let v = 0; v < N; v++) { PV[o + v + 1] = PV[o + v] + GV[v * N + u]; profV[u] += GV[v * N + u]; } }
+    const peaks = prof => { const out = []; for (let i = 3; i < N - 3; i++) { const q = prof[i]; if (q <= 0) continue; let top = true; for (let j = -3; j <= 3; j++) if (prof[i + j] > q) { top = false; break; } if (top) out.push(i); } return out.sort((a, b) => prof[b] - prof[a]).slice(0, 16); };
+    const pH = peaks(profH), pV = peaks(profV);
+    const rowFill = (v, u1, u2) => (PH[v * (N + 1) + u2 + 1] - PH[v * (N + 1) + u1]) / ((u2 - u1 + 1) * mean);
+    const colFill = (u, v1, v2) => (PV[u * (N + 1) + v2 + 1] - PV[u * (N + 1) + v1]) / ((v2 - v1 + 1) * mean);
+    // the hint (camera frame) in these coordinates, as an axis-aligned box around its centre
+    const hs = hc && (() => { const mx = hc.x + hc.w / 2, my = hc.y + hc.h / 2, hu = mx * co + my * si + R, hv = -mx * si + my * co + R; return { u1: hu - hc.w / 2, u2: hu + hc.w / 2, v1: hv - hc.h / 2, v2: hv + hc.h / 2 }; })();
+    let best = null;
+    for (let a = 0; a < pH.length; a++) for (let b = a + 1; b < pH.length; b++) {
+      const v1 = Math.min(pH[a], pH[b]), v2 = Math.max(pH[a], pH[b]), H = v2 - v1; if (H < minSide) continue;
+      const top = [], bot = [];
+      for (let c = 0; c < pV.length; c++) for (let d = c + 1; d < pV.length; d++) {
+        const u1 = Math.min(pV[c], pV[d]), u2 = Math.max(pV[c], pV[d]), W = u2 - u1; if (W < minSide) continue;
+        const r = W / H, land = Math.abs(r / CARD - 1), port = Math.abs(1 / r / CARD - 1), off = Math.min(land, port);
+        if (off > 0.13) continue;
+        const e = [rowFill(v1, u1, u2), rowFill(v2, u1, u2), colFill(u1, v1, v2), colFill(u2, v1, v2)];
+        const lo = Math.min(...e); if (lo < 0.3) continue;
+        let score = (lo + (e[0] + e[1] + e[2] + e[3]) / 4) / 2 * (1 - off) * (1 + 0.25 * (W * H) / (w * h));
+        if (hs) { const ix = Math.max(0, Math.min(u2, hs.u2) - Math.max(u1, hs.u1)), iy = Math.max(0, Math.min(v2, hs.v2) - Math.max(v1, hs.v1)), inter = ix * iy; score *= 0.7 + 0.6 * inter / (W * H + (hs.u2 - hs.u1) * (hs.v2 - hs.v1) - inter); }
+        if (!best || score > best.score) best = { score, u1, u2, v1, v2, portrait: port < land, tilt, co, si };
+      }
+    }
+    return best;
+  }
+  let best = null;
+  for (let t = -15; t <= 15; t += 1.5) { const r = rectAt(t); if (r && (!best || r.score > best.score)) best = r; }
+  if (best) for (const t of [best.tilt - 0.75, best.tilt - 0.4, best.tilt + 0.4, best.tilt + 0.75]) { if (Math.abs(t) > 15) continue; const r = rectAt(t); if (r && r.score > best.score) best = r; }
+  if (!best || best.score < 0.5) return null;
+  const uc = ((best.u1 + best.u2) / 2 - R) / S, vc = ((best.v1 + best.v2) / 2 - R) / S;
+  return { tilt: best.tilt, cx: uc * best.co - vc * best.si, cy: uc * best.si + vc * best.co, W: (best.u2 - best.u1) / S, H: (best.v2 - best.v1) / S, portrait: best.portrait, score: best.score };
+}
+/* put a found card (or the camera frame) exactly into the crop frame */
+function applyCard(d) {
+  C.det = d; C.rot = (d.portrait ? 1 : 0) + (C.flip ? 2 : 0); C.tilt = Math.max(-15, Math.min(15, -d.tilt));
+  const L = d.portrait ? (d.H + d.W * CARD) / 2 : (d.W + d.H * CARD) / 2;
+  const a = (C.rot * 90 + C.tilt) * Math.PI / 180, x = d.cx * Math.cos(a) - d.cy * Math.sin(a), y = d.cx * Math.sin(a) + d.cy * Math.cos(a);
+  const wr = C.rot ? C.bmp.height : C.bmp.width, hr = C.rot ? C.bmp.width : C.bmp.height;
+  C.zoom = Math.max(0.5, Math.min(5, (1 / L) / Math.max(1 / wr, 1 / (CARD * hr)))); C.px = -x / L; C.py = -y / L;
+  $("#cropZoom").value = C.zoom; $("#cropTilt").value = C.tilt;
+}
+function autoCard(hint) {
+  if (hint && !([hint.x, hint.y, hint.w, hint.h].every(Number.isFinite) && hint.w > 0 && hint.h > 0)) hint = null;
+  const d = detectCard(C.bmp, hint);
+  C.flip = false;
+  if (d) { applyCard(d); $("#cropAuto").textContent = "✔ تم ضبط البطاقة تلقائياً — تأكد أن حوافها على الإطار، وعدّل إن لزم." + (d.portrait ? " إذا ظهرت مقلوبة اضغط «قلب ١٨٠°»." : ""); }
+  else if (hint) { applyCard({ tilt: 0, cx: hint.x + hint.w / 2 - C.bmp.width / 2, cy: hint.y + hint.h / 2 - C.bmp.height / 2, W: hint.w, H: hint.h, portrait: false }); $("#cropAuto").textContent = "تم القص على إطار الكاميرا — اجعل حواف البطاقة على الإطار الأبيض تماماً."; }
+  else { C.det = null; $("#cropAuto").textContent = "لم نتعرف على حواف البطاقة تلقائياً — اجعل حوافها على الإطار الأبيض تماماً."; }
+  $("#cropRotate").textContent = C.det ? "قلب ١٨٠°" : "تدوير ٩٠°";
+  return !!d;
+}
+$("#cropAutoBtn").addEventListener("click", () => { const ok = autoCard(C.hint); drawCrop(); live(ok ? "تم الضبط التلقائى" : "لم نتعرف على الحواف"); });
+
+/* ---------- live camera with a card-shaped frame (phones). Falls back to the phone's own camera app
+   when the browser does not allow live camera here. ---------- */
+const camDlg = $("#dlgCam"), camVideo = $("#camVideo");
+let camStream = null, camTimer = 0;
+function stopCam() { clearInterval(camTimer); camTimer = 0; camStream?.getTracks().forEach(t => t.stop()); camStream = null; camVideo.srcObject = null; }
+function camGuide() { // the frame's rectangle in video pixels (the video is shown with object-fit: cover)
+  const vr = $("#camView").getBoundingClientRect(), fr = $("#camFrame").getBoundingClientRect(), VW = camVideo.videoWidth, VH = camVideo.videoHeight;
+  const k = Math.max(vr.width / VW, vr.height / VH), ox = (vr.width - VW * k) / 2, oy = (vr.height - VH * k) / 2;
+  return { x: (fr.left - vr.left - ox) / k, y: (fr.top - vr.top - oy) / k, w: fr.width / k, h: fr.height / k };
+}
+function camGrab(maxSide) {
+  const VW = camVideo.videoWidth, VH = camVideo.videoHeight, s = Math.min(1, maxSide / Math.max(VW, VH)), c = document.createElement("canvas");
+  c.width = Math.round(VW * s); c.height = Math.round(VH * s); c.getContext("2d").drawImage(camVideo, 0, 0, c.width, c.height); return { c, s };
+}
+async function cameraShot() {
+  camStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+  camVideo.srcObject = camStream; camDlg.returnValue = ""; camDlg.showModal();
+  await camVideo.play().catch(() => {});
+  // while aiming: the frame turns green when a card fills it
+  camTimer = setInterval(() => {
+    if (!camVideo.videoWidth) return;
+    const { c, s } = camGrab(360), gd = camGuide(), hint = { x: gd.x * s, y: gd.y * s, w: gd.w * s, h: gd.h * s };
+    const d = detectCard(c, hint), ok = !!d && !d.portrait && Math.abs(d.W / hint.w - 1) < 0.25 && Math.hypot(d.cx + c.width / 2 - (hint.x + hint.w / 2), d.cy + c.height / 2 - (hint.y + hint.h / 2)) < hint.w * 0.15;
+    $("#camFrame").classList.toggle("ok", ok); $("#camHint").classList.toggle("ok", ok);
+    $("#camHint").textContent = ok ? "✔ البطاقة داخل الإطار — اضغط التقاط" : "ضع البطاقة داخل الإطار على سطح داكن، بإضاءة جيدة وبدون انعكاس.";
+  }, 700);
+  // the picture and the frame position are taken at the tap, while the camera view is still on screen
+  let grabbed = null;
+  const onShot = () => { if (camVideo.videoWidth) grabbed = { c: camGrab(4096).c, hint: camGuide() }; };
+  $("#camShot").addEventListener("click", onShot);
+  const shot = await new Promise(res => camDlg.addEventListener("close", () => res(camDlg.returnValue === "shot"), { once: true }));
+  $("#camShot").removeEventListener("click", onShot);
+  try {
+    if (!shot || !grabbed) return null;
+    return { bmp: await createImageBitmap(grabbed.c), hint: grabbed.hint };
+  } finally { stopCam(); $("#camFrame").classList.remove("ok"); $("#camHint").classList.remove("ok"); }
+}
+document.addEventListener("click", async e => {
+  const b = e.target.closest("[data-cam]"); if (!b) return;
+  const k = b.dataset.cam, fallback = document.querySelector(`[data-camfallback="${k}"]`);
+  if (!navigator.mediaDevices?.getUserMedia) { fallback.click(); return; }
+  let got;
+  try { got = await cameraShot(); }
+  catch (err) { stopCam(); if (camDlg.open) camDlg.close(); fallback.click(); return; } // not allowed here: the phone's camera app instead
+  if (!got) return;
+  try { const blob = await cropCard(got.bmp, got.hint); if (blob) { FILES[k] = blob; showPreview(k, blob); } }
+  catch (err) { say($("#submitMsg"), "e", "تعذرت قراءة الصورة: " + err.message); }
+});
+const live = t => { $("#cropLive").textContent = t; setTimeout(() => { if ($("#cropLive").textContent === t) $("#cropLive").textContent = ""; }, 1200); };
+function pan(dx, dy) { C.px = Math.max(-2, Math.min(2, C.px + dx)); C.py = Math.max(-2, Math.min(2, C.py + dy)); drawCrop(); }
+function setZoom(z) { C.zoom = Math.max(0.5, Math.min(5, z)); $("#cropZoom").value = C.zoom; drawCrop(); }
+let drag = null;
+box.addEventListener("pointerdown", e => { if (e.button !== 0) return; drag = { x: e.clientX, y: e.clientY, px: C.px, py: C.py }; box.setPointerCapture(e.pointerId); });
+box.addEventListener("pointermove", e => {
+  if (!drag || !box.hasPointerCapture(e.pointerId)) return;
+  box.classList.add("dragging");
+  const fwCss = box.clientWidth * 0.86; C.px = drag.px + (e.clientX - drag.x) / fwCss; C.py = drag.py + (e.clientY - drag.y) / fwCss; drawCrop();
+});
+box.addEventListener("lostpointercapture", () => { box.classList.remove("dragging"); drag = null; });
+box.addEventListener("wheel", e => { e.preventDefault(); setZoom(C.zoom * (e.deltaY < 0 ? 1.06 : 1 / 1.06)); }, { passive: false });
+box.addEventListener("keydown", e => {
+  const st = e.shiftKey ? 0.002 : 0.02, map = { ArrowUp: [0, -st, "لأعلى"], ArrowDown: [0, st, "لأسفل"], ArrowLeft: [-st, 0, "لليسار"], ArrowRight: [st, 0, "لليمين"] };
+  if (map[e.key]) { e.preventDefault(); pan(map[e.key][0], map[e.key][1]); live("تحريك " + map[e.key][2]); }
+  else if (e.key === "+" || e.key === "=") { e.preventDefault(); setZoom(C.zoom * 1.05); live("تكبير"); }
+  else if (e.key === "-" || e.key === "_") { e.preventDefault(); setZoom(C.zoom / 1.05); live("تصغير"); }
+});
+for (const b of document.querySelectorAll("[data-pan]")) b.addEventListener("click", () => { const [x, y] = b.dataset.pan.split(",").map(Number); pan(x * 0.01, y * 0.01); });
+$("#cropZoom").addEventListener("input", e => { C.zoom = +e.target.value; drawCrop(); });
+$("#cropTilt").addEventListener("input", e => { C.tilt = +e.target.value; drawCrop(); });
+$("#cropRotate").addEventListener("click", () => {
+  if (C.det) { C.flip = !C.flip; applyCard(C.det); } // fitted automatically: turn the card over, keeping the fit
+  else { C.rot = (C.rot + 1) % 4; C.px = C.py = 0; }
+  drawCrop(); live("تم التدوير");
+});
+// moving, zooming or tilting by hand ends the automatic fit, so the rotate button turns by 90° again
+for (const id of ["cropZoom", "cropTilt"]) $("#" + id).addEventListener("input", () => { if (C.det) { C.det = null; $("#cropRotate").textContent = "تدوير ٩٠°"; } });
+addEventListener("resize", () => { if (dlg.open) drawCrop(); });
+
+/* ---------- send ---------- */
+$("#formMain").addEventListener("submit", async e => {
+  e.preventDefault();
+  const F = e.target, el = F.elements, problems = [];
+  if (!el.nameAr.value.trim()) problems.push("الاسم بالعربية");
+  else if (el.nameAr.value.trim().split(/\s+/).length < 3) problems.push("الاسم رباعى (ثلاثة أسماء على الأقل)");
+  if (!/^01[0125]\d{8}$/.test(fixMobile(el.mobile.value))) problems.push("رقم الموبايل (١١ رقم يبدأ بـ 01)");
+  if (!el.address.value.trim()) problems.push("العنوان");
+  if (!el.idIssueDate.value) problems.push("تاريخ إصدار البطاقة");
+  for (const [k, lab] of [["photo", "الصورة الشخصية"], ["idFront", "صورة وجه البطاقة"], ["idBack", "صورة ظهر البطاقة"]]) if (!FILES[k] && !ON_FILE[k]) problems.push(lab);
+  if (problems.length) { say($("#submitMsg"), "e", "ناقص أو غير صحيح: " + problems.join("، ")); return; }
+  const data = {};
+  for (const x of F.querySelectorAll("[name]")) if (x.name !== "nid") data[x.name] = x.value.trim();
+  data.mobile = fixMobile(data.mobile); data.phone = digits(data.phone);
+  for (const kind of ["studies", "camps"]) { data[kind] = [{}, {}]; for (const x of F.querySelectorAll(`[data-arr="${kind}"]`)) data[kind][+x.dataset.i][x.dataset.k] = x.value.trim(); }
+  const files = {};
+  for (const [k, blob] of Object.entries(FILES)) if (blob) files[k] = { mime: "image/jpeg", b64: await bytesToB64(blob) };
+  const btn = $("#btnSubmit"); btn.disabled = true; say($("#submitMsg"), "i", "جارٍ الإرسال… لا تغلق الصفحة");
+  try {
+    const r = await call("submit", { nid: NID, data, files });
+    F.hidden = true; $("#done").hidden = false;
+    $("#doneText").textContent = (r.updated ? "تم تحديث طلبك السابق. " : "") + "وصلت بياناتك للسكرتارية وهى الآن في انتظار المراجعة. يمكنك فتح الاستمارة مرة أخرى للتعديل قبل الاعتماد.";
+    $("#done").scrollIntoView({ block: "start" });
+  } catch (err) { say($("#submitMsg"), "e", err.message); }
+  finally { btn.disabled = false; }
+});
+</script>
+</body>
+</html>
