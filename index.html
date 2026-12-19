@@ -85,6 +85,7 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
       <p style="grid-column:1/-1;margin:0">بياناتك مسجلة لدينا. للدخول اكتب رقم الموبايل المسجل: <b class="ltr" id="maskOut" style="display:inline-block;letter-spacing:.05em"></b></p>
       <label class="f req"><span>رقم الموبايل</span><input name="mobile" class="ltr" inputmode="tel" autocomplete="tel" maxlength="14" required></label>
       <div class="row" style="align-self:end"><button class="b p" type="submit">دخول</button><button class="b" type="button" id="btnOtherId">رقم قومى آخر</button></div>
+      <label style="grid-column:1/-1;display:flex;gap:.4rem;align-items:center"><input type="checkbox" name="remember" checked> تذكرنى على هذا الجهاز (لا تختره على جهاز يستخدمه غيرك)</label>
     </form>
     <div class="msg" id="lookupMsg" role="status"></div>
     <button class="b" type="button" id="btnFresh" hidden>تغيّر رقمى — أدخل بياناتى من جديد</button>
@@ -165,7 +166,7 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
     <section class="card">
       <div class="msg" id="submitMsg" role="status"></div>
       <div class="row"><button class="b p" type="submit" id="btnSubmit">إرسال البيانات للمراجعة</button>
-        <button class="b" type="button" id="btnBack">رجوع</button></div>
+        <button class="b" type="button" id="btnBack">رجوع</button><button class="b" type="button" id="btnLogout" hidden>خروج</button></div>
     </section>
   </form>
 
@@ -335,11 +336,28 @@ $("#formLogin").addEventListener("submit", async e => {
       say($("#lookupMsg"), "e", `الرقم غير مطابق للمسجل لدينا (${$("#maskOut").textContent}). إن تغيّر رقمك اضغط الزر بالأسفل.`);
       $("#btnFresh").hidden = false; FRESH = { nid: CHECK_NID, mobile }; f.mobile.select(); return;
     }
-    say($("#lookupMsg"), "", ""); FRESH = null; openMain(CHECK_NID, r, mobile);
+    say($("#lookupMsg"), "", ""); FRESH = null;
+    if (f.remember.checked) saveLogin(CHECK_NID, mobile); else forgetLogin();
+    openMain(CHECK_NID, r, mobile);
   } catch (err) { say($("#lookupMsg"), "e", err.message); }
   finally { btn.disabled = false; }
 });
 $("#btnOtherId").addEventListener("click", showCheck);
+/* remembered login: national ID + mobile kept on this device (30 days) so a refresh or a later visit opens the data again */
+const LOGIN_KEY = "sgwen-leader-login", LOGIN_DAYS = 30;
+function saveLogin(nid, mobile) { try { localStorage.setItem(LOGIN_KEY, JSON.stringify({ nid, mobile, until: Date.now() + LOGIN_DAYS * 864e5 })); } catch (e) {} }
+function forgetLogin() { try { localStorage.removeItem(LOGIN_KEY); } catch (e) {} }
+function savedLogin() { try { const v = JSON.parse(localStorage.getItem(LOGIN_KEY) || "null"); if (v?.nid && v.mobile && v.until > Date.now()) return v; } catch (e) {} forgetLogin(); return null; }
+$("#btnLogout").addEventListener("click", () => { forgetLogin(); location.reload(); });
+(async () => {
+  const s = savedLogin(); if (!s) return;
+  say($("#lookupMsg"), "i", "جارٍ فتح بياناتك…");
+  try {
+    const r = await call("lookup", { nid: s.nid, mobile: s.mobile });
+    if (!r.verified) { forgetLogin(); say($("#lookupMsg"), "", ""); return; }
+    say($("#lookupMsg"), "", ""); CHECK_NID = s.nid; FRESH = null; openMain(s.nid, r, s.mobile);
+  } catch (err) { say($("#lookupMsg"), "e", err.message); }
+})();
 function openMain(nid, r, mobile) {
   NID = nid; ON_FILE = r.files || {}; Object.keys(FILES).forEach(k => FILES[k] = null);
   const F = $("#formMain"), d = r.data || {};
@@ -359,12 +377,13 @@ function openMain(nid, r, mobile) {
     ? (r.pending ? "وجدنا بياناتك وتعديلاً سابقاً لم يُراجع بعد. راجع البيانات وعدّل ما تريد ثم أرسل." : "وجدنا بياناتك. راجعها وعدّل أو أضف ما ينقص ثم أرسل.")
     : FRESH ? "املأ بياناتك كاملة برقمك الجديد، وستراجعها السكرتارية قبل اعتمادها." : "هذا الرقم القومى غير مسجل لدينا. املأ بياناتك وستراجعها السكرتارية.");
   showExpiry();
+  $("#btnLogout").hidden = !savedLogin();
   $("#stepId").hidden = true; F.hidden = false; $("#done").hidden = true; say($("#submitMsg"), "", "");
   F.elements.nameAr.focus();
 }
 let FRESH = null;
 $("#btnFresh").addEventListener("click", () => { if (FRESH) openMain(FRESH.nid, { verified: false }, FRESH.mobile); });
-$("#btnBack").addEventListener("click", () => { $("#formMain").hidden = true; $("#stepId").hidden = false; showCheck(); });
+$("#btnBack").addEventListener("click", () => { forgetLogin(); $("#formMain").hidden = true; $("#stepId").hidden = false; showCheck(); });
 
 /* ID card: valid 7 years from its issue date */
 function expiryOf(issue) { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(issue || ""); return m ? `${+m[1] + 7}-${m[2]}-${m[3]}` : ""; }
