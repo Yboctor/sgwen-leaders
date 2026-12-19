@@ -119,6 +119,7 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
       <div class="grid">
         <label class="f"><span>آخر إجازة تأهيل (المؤهل الكشفى)</span><select name="scoutQual" data-opts="scoutQual"></select></label>
         <label class="f"><span>تاريخ إصدار المؤهل</span><input name="scoutQualDate" type="date"></label>
+        <label class="f"><span>المجموعة</span><select name="troopTag" data-opts="troopTag"></select></label>
       </div>
       <div class="f" style="margin-top:.6rem"><span>شهادة آخر مؤهل (صورة أو PDF)</span>
         <div class="row" style="align-items:center"><span class="muted" id="certCurNote">لا توجد شهادة</span>
@@ -218,7 +219,7 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
 
 <script>
 "use strict";
-const OPTIONS = {"jobSector": ["قطاع حكومى", "قطاع خاص", "قطاع عام", "قطاع أعمال", "لا يوجد", "بالمعاش"], "scoutQual": ["لا يوجد", "تحت التأهيل", "الأولية", "مساعد قائد وحده كشفية", "قائد وحده كشفية (الخشبية)", "مساعد قائد تدريب كشفي (الأهلية)", "قائد تدريب كشفي (الدولية)"], "studies": ["لا يوجد", "الأولية", "دراسة مساعد قائد وحده كشفية", "دراسة قائد وحده كشفية (الخشبية)", "دراسة مساعد قائد التدريب كشفى (الأهلية)", "دراسة قائد تدريب كشفى (الدولية)"]};
+const OPTIONS = {"jobSector": ["قطاع حكومى", "قطاع خاص", "قطاع عام", "قطاع أعمال", "لا يوجد", "بالمعاش"], "scoutQual": ["لا يوجد", "تحت التأهيل", "الأولية", "مساعد قائد وحده كشفية", "قائد وحده كشفية (الخشبية)", "مساعد قائد تدريب كشفي (الأهلية)", "قائد تدريب كشفي (الدولية)"], "studies": ["لا يوجد", "الأولية", "دراسة مساعد قائد وحده كشفية", "دراسة قائد وحده كشفية (الخشبية)", "دراسة مساعد قائد التدريب كشفى (الأهلية)", "دراسة قائد تدريب كشفى (الدولية)"], "troopTag": ["St Gabriel", "Keyama"]};
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const digits = s => String(s ?? "").replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x6f0)).replace(/\D/g, "");
