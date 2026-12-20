@@ -162,10 +162,10 @@ textarea{width:100%;min-height:220px}
           <select id="memStage" aria-label="المرحلة"></select>
           <select id="memTroop" aria-label="المجموعة"></select>
           <button class="b p" type="button" id="btnAddMember">+ إضافة عضو</button>
-          <button class="b" type="button" id="btnPaste">لصق من Excel</button>
+          <button class="b" type="button" id="btnPaste"><span data-notr>Paste from Excel</span></button>
           <button class="b" type="button" id="btnMemTemplate">تنزيل قالب Excel</button>
-          <button class="b" type="button" id="btnMemExportShown" title="يصدّر الأعضاء الظاهرين بالتصفية الحالية بنفس أعمدة الاستيراد: أضف الناقصين فى نفس الملف ثم استورده">تصدير المعروض (Excel)</button>
-          <label class="b">استيراد Excel <input type="file" id="fileMembers2" accept=".xlsx,.csv,.txt"></label>
+          <button class="b" type="button" id="btnMemExportShown" title="يصدّر الأعضاء الظاهرين بالتصفية الحالية بنفس أعمدة الاستيراد: أضف الناقصين فى نفس الملف ثم استورده"><span data-notr>Export Excel</span></button>
+          <label class="b"><span data-notr>Import Excel</span> <input type="file" id="fileMembers2" accept=".xlsx,.csv,.txt"></label>
         </div>
       </div>
       <ul class="msgs" id="memTabMsgs" aria-live="polite"></ul>
@@ -1961,7 +1961,7 @@ $("#btnMemExportShown").addEventListener("click", async () => {
     return [clean(m.name), digitsOnly(m.nid), clean(m.address), digitsOnly(m.mobile), m.troopTag || "", st.info.ok ? st.info.birth : "", st.info.ok ? st.info.age : "", st.stage || "", t ? teamLabel(t) : ""]; });
   const tag = [memAll() ? "الكل" : GENDER_LABEL[VIEW_G], f.trF && f.trF !== "__none" ? f.trF : "", f.stageF && f.stageF !== "__none" ? f.stageF : ""].filter(Boolean).join(" - ");
   download(await writeXlsx(["الاسم رباعي", "الرقم القومى", "العنوان", "الموبايل", "المجموعة", "الميلاد", "السن", "المرحلة", "الفريق"], rows, "الأعضاء", { textCols: 4, widths: [34, 18, 44, 16, 14, 12, 6, 14, 14], fillCols: 5, lists: { 4: TROOPS() } }), `أعضاء - ${tag}.xlsx`);
-  msg($("#memTabMsgs"), [["i", `تم تصدير ${list.length} عضو. أضف الناقصين فى نفس الملف — املأ الأعمدة الصفراء فقط (الاسم والرقم القومى مطلوبان، والمجموعة من القائمة)، والرمادية يحسبها البرنامج — ثم استورده من "استيراد Excel" — يُضاف الجدد وتُكمل الخانات الفارغة فقط.`]]);
+  msg($("#memTabMsgs"), [["i", `تم تصدير ${list.length} عضو. أضف الناقصين فى نفس الملف — املأ الأعمدة الصفراء فقط (الاسم والرقم القومى مطلوبان، والمجموعة من القائمة)، والرمادية يحسبها البرنامج — ثم استورده من "Import Excel" — يُضاف الجدد وتُكمل الخانات الفارغة فقط.`]]);
 });
 /* Excel template: columns as the importer expects, typed as text so IDs and mobiles keep every digit */
 $("#btnMemTemplate").addEventListener("click", async () => {
