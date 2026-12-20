@@ -2241,8 +2241,7 @@ const LEADER_ISSUES = [
   ["idBack", "ظهر البطاقة", l => !l.idBack],
   ["idIssueDate", "تاريخ إصدار البطاقة", l => !l.idIssueDate],
   ["idExpired", "بطاقة منتهية", l => idExpired(l)],
-  ["scoutQual", "المؤهل الكشفى", l => !clean(l.scoutQual)],
-  ["scoutQualCert", "شهادة المؤهل", l => !l.scoutQualCert]];
+  ["scoutQual", "المؤهل الكشفى", l => !clean(l.scoutQual)]]; // the certificate is optional: not a problem
 const leaderIssues = l => LEADER_ISSUES.filter(([, , bad]) => bad(l));
 function renderLeaders() {
   renderRequests();
