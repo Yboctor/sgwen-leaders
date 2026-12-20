@@ -1779,15 +1779,17 @@ function setView(g) {
   if (selLeaderId && !inView(db.leaders.find(l => l.id === selLeaderId) || {})) selLeaderId = null;
   render();
 }
-let MEM_ALL = false; // members tab: boys and girls together ("الكل"); other tabs always work per side
-const memAll = () => MEM_ALL && currentTab === "members";
+let MEM_ALL = false; // members and leaders tabs: boys and girls together ("الكل"); other tabs always work per side
+const memAll = () => MEM_ALL && (currentTab === "members" || currentTab === "leaders");
 function renderGbar() {
   for (const b of document.querySelectorAll("#gbar button[data-g]")) b.setAttribute("aria-pressed", String(!memAll() && b.dataset.g === VIEW_G));
-  const allBtn = $("#gbar [data-gall]"); allBtn.hidden = currentTab !== "members"; allBtn.setAttribute("aria-pressed", String(memAll()));
+  const allBtn = $("#gbar [data-gall]"); allBtn.hidden = currentTab !== "members" && currentTab !== "leaders"; allBtn.setAttribute("aria-pressed", String(memAll()));
   $("#gbar").hidden = currentTab === "import";
   for (const el of document.querySelectorAll("[data-gonly]")) el.hidden = el.dataset.gonly !== VIEW_G;
   const n = db.members.filter(m => genderOf(m) === VIEW_G).length, nl = db.leaders.filter(l => leaderGender(l) === VIEW_G).length;
-  $("#gbarCount").textContent = memAll() ? `${db.members.length} عضو (${db.members.filter(m => genderOf(m) === "M").length} بنين · ${db.members.filter(m => genderOf(m) === "F").length} بنات)` : `${n} عضو · ${nl} قائد`;
+  const lg = l => leaderGender(l);
+  $("#gbarCount").textContent = memAll() && currentTab === "leaders" ? `${db.leaders.length} قائد (${db.leaders.filter(l => lg(l) === "M").length} بنين · ${db.leaders.filter(l => lg(l) === "F").length} بنات)`
+    : memAll() ? `${db.members.length} عضو (${db.members.filter(m => genderOf(m) === "M").length} بنين · ${db.members.filter(m => genderOf(m) === "F").length} بنات)` : `${n} عضو · ${nl} قائد`;
 }
 document.getElementById("gbar").addEventListener("click", e => {
   if (e.target.closest("[data-gall]")) { MEM_ALL = true; render(); return; }
@@ -2248,7 +2250,7 @@ function renderLeaders() {
   const q = toWestern(clean($("#leaderSearch").value));
   const trSel = $("#leaderTroop"), trF = trSel.value;
   trSel.innerHTML = `<option value="">كل المجموعات</option>` + TROOPS().map(t => `<option${t === trF ? " selected" : ""}>${esc(t)}</option>`).join("") + `<option value="__none"${trF === "__none" ? " selected" : ""}>بدون مجموعة</option>`;
-  const base = db.leaders.filter(inView).filter(l => !q || leaderName(l).toLowerCase().includes(q.toLowerCase()) || digitsOnly(l.nid).includes(q))
+  const base = db.leaders.filter(l => memAll() || inView(l)).filter(l => !q || leaderName(l).toLowerCase().includes(q.toLowerCase()) || digitsOnly(l.nid).includes(q))
     .filter(l => trF === "__none" ? !l.troopTag : !trF || l.troopTag === trF);
   const isSel = $("#leaderIssue"), isF = isSel.value, cnt = k => base.filter(l => k === "*" ? leaderIssues(l).length : LEADER_ISSUES.find(x => x[0] === k)[2](l)).length;
   isSel.innerHTML = `<option value="">كل القادة (${base.length})</option><option value="*"${isF === "*" ? " selected" : ""}>بهم نواقص (${cnt("*")})</option>` +
