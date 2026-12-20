@@ -36,8 +36,14 @@ label.f{display:flex;flex-direction:column;gap:.2rem;font-size:.85rem;color:var(
 input,select,textarea{font:inherit;color:var(--ink);padding:.4rem .5rem;border:1px solid var(--line);border-radius:6px;background:#fff;min-width:0}
 input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 input:user-invalid{border-color:var(--err);background:var(--err-soft)}
-button.b{font:inherit;padding:.45rem .9rem;border-radius:6px;border:1px solid var(--line);background:#fff;cursor:pointer}
-button.b:hover{background:#f0f2f5}
+button.b,label.b{font:inherit;padding:.45rem .9rem;border-radius:6px;border:1px solid var(--line);background:#fff;cursor:pointer;color:var(--ink)}
+button.b:hover,label.b:hover{background:#f0f2f5}
+label.b.sm{padding:.2rem .5rem;font-size:.85rem}
+/* file pickers: the label is the button; the native "Choose file" box is hidden but still keyboard-reachable */
+label.b{position:relative;display:inline-flex;gap:.4rem;align-items:center}
+label.b > input[type=file],.vh{position:absolute;inset-inline-start:0;inline-size:1px;block-size:1px;opacity:0;overflow:hidden}
+label.b:has(> input[type=file]:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
+input[type=file]{max-inline-size:100%}
 button.p{background:var(--accent);color:#fff;border-color:var(--accent)}
 button.p:hover{background:#094b8e}
 button.d{color:var(--err)}
@@ -75,12 +81,49 @@ dialog::backdrop{background:rgb(0 0 0 / .35)}
 textarea{width:100%;min-height:220px}
 .stageHead{display:flex;align-items:center;gap:.75rem;margin:1rem 0 .5rem}
 .stageHead h2{margin:0;font-size:1.05rem}
+/* ---------- phones ---------- */
+@media (pointer:coarse){ /* fingertip-sized targets */
+  button.b,label.b,select,input:not([type=checkbox],[type=radio],[type=file]),nav button,.gbar button{min-block-size:44px}
+  input[type=checkbox],input[type=radio]{inline-size:22px;block-size:22px}
+}
+.tablewrap{container-type:inline-size}
+@container (width < 600px){ /* members table → one card per member, each field labelled */
+  .tablewrap table,.tablewrap tbody,.tablewrap tr,.tablewrap td{display:block}
+  .tablewrap thead{display:none}
+  .tablewrap tr{border:1px solid var(--line);border-radius:8px;margin:.5rem;padding:.4rem .6rem;background:#fff}
+  .tablewrap td{border:0;padding:.2rem 0;display:grid;grid-template-columns:6.5rem 1fr;align-items:center;gap:.5rem}
+  .tablewrap td::before{content:attr(data-label);font-size:.8rem;color:var(--muted)}
+  .tablewrap td:empty{display:none}
+}
+@media (max-width:700px){
+  body{font-size:16px} /* 16px fields: iPhone does not zoom in when typing */
+  header{padding:.4rem .6rem;gap:.3rem .6rem}
+  header h1{font-size:1rem}
+  header .h1long{display:none}
+  header .status{order:5;flex-basis:100%;font-size:.75rem}
+  header .b{padding:.25rem .55rem;font-size:.8rem;min-block-size:36px}
+  header h1{flex:1 1 auto}
+  .row > select,#tab-members .row > .b,#tab-members .row > label.b{flex:1 1 40%}
+  nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:.3rem .4rem 0;scroll-snap-type:inline proximity}
+  nav::-webkit-scrollbar{display:none}
+  nav button{flex:none;padding:.5rem .8rem;scroll-snap-align:start}
+  .gbar{padding:.5rem .6rem 0;flex-wrap:wrap}
+  .gbar button{padding:.35rem 1rem}
+  main{padding:.6rem}
+  .card{padding:.75rem}
+  .grid,.teams{grid-template-columns:1fr}
+  .row > input[type=search]{flex:1 1 100%}
+  .tablewrap{max-height:none;border:0}
+  main table:not(.tablewrap table){display:block;overflow-x:auto} /* other tables scroll inside their box */
+  dialog{padding:.75rem}
+  dialog:modal{max-width:calc(100vw - 1rem);max-height:calc(100dvh - 1rem)}
+}
 </style>
 </head>
 <body>
 <header>
   <button class="b sm" id="btnLang" type="button" data-notr></button>
-  <h1>SGWEN — تسجيل فرق الكشافة والمرشدات — ملء الاستمارات</h1>
+  <h1>SGWEN<span class="h1long"> — تسجيل فرق الكشافة والمرشدات — ملء الاستمارات</span></h1>
   <span class="status" id="dbStatus"></span>
   <button class="b sm" id="btnOpenDb" type="button">فتح قاعدة بيانات (.json)</button>
   <button class="b sm p" id="btnSaveDb" type="button">حفظ قاعدة البيانات</button>
@@ -122,7 +165,7 @@ textarea{width:100%;min-height:220px}
           <button class="b" type="button" id="btnPaste">لصق من Excel</button>
           <button class="b" type="button" id="btnMemTemplate">تنزيل قالب Excel</button>
           <button class="b" type="button" id="btnMemExportShown" title="يصدّر الأعضاء الظاهرين بالتصفية الحالية بنفس أعمدة الاستيراد: أضف الناقصين فى نفس الملف ثم استورده">تصدير المعروض (Excel)</button>
-          <label class="b" style="display:inline-flex;gap:.4rem;align-items:center">استيراد Excel <input type="file" id="fileMembers2" accept=".xlsx,.csv,.txt"></label>
+          <label class="b">استيراد Excel <input type="file" id="fileMembers2" accept=".xlsx,.csv,.txt"></label>
         </div>
       </div>
       <ul class="msgs" id="memTabMsgs" aria-live="polite"></ul>
@@ -220,7 +263,7 @@ textarea{width:100%;min-height:220px}
       <h2>الأعضاء ↔ Excel / CSV</h2>
       <p class="muted">الأعمدة: الاسم، الرقم القومى، العنوان، الموبايل (يتعرف على عناوين الأعمدة بالعربى أو الإنجليزى). المطابقة بالرقم القومى: الموجود تُكمَل حقوله الفارغة، والجديد يُضاف.</p>
       <div class="row">
-        <label class="b" style="display:inline-flex;gap:.4rem;align-items:center">استيراد ملف <input type="file" id="fileMembers" accept=".xlsx,.csv,.txt"></label>
+        <label class="b">استيراد ملف <input type="file" id="fileMembers" accept=".xlsx,.csv,.txt"></label>
         <button class="b" type="button" id="btnExportMembers">تصدير الأعضاء إلى Excel</button>
         <button class="b" type="button" id="btnExportLeaders">تصدير القادة إلى Excel</button>
       </div>
@@ -1776,6 +1819,7 @@ function showTab(name) {
   if (!canTab(name)) name = SV.perm.screens[0];
   currentTab = name;
   $$("nav [role=tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
+  $(`nav [data-tab="${name}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest", container: "nearest" });
   $$("main > section").forEach(s => s.hidden = s.id !== "tab-" + name);
   render();
 }
@@ -2054,7 +2098,7 @@ function idScanHtml(l, k) {
       ${v?.b64 ? `<a href="data:${v.mime};base64,${v.b64}" target="_blank" rel="noopener"><img src="data:${v.mime};base64,${v.b64}" alt="${label}" style="max-width:100%;max-height:150px"></a>` : `<span class="muted">${v ? "جارٍ التحميل…" : "لا توجد صورة"}</span>`}
     </div>
     <figcaption class="row" style="margin-top:.3rem"><b>${label}</b>
-      <label class="b sm" style="display:inline-flex;gap:.4rem;align-items:center">${v ? "تغيير" : "رفع صورة"} <input type="file" accept="image/*" data-idscan="${k}"></label>
+      <label class="b sm">${v ? "تغيير" : "رفع صورة"} <input type="file" accept="image/*" data-idscan="${k}"></label>
       ${v ? `<button class="b sm d" type="button" data-delscan="${k}">حذف</button>` : ""}</figcaption></figure>`;
 }
 /* national ID card: valid 7 years from its issue date */
@@ -2212,7 +2256,7 @@ function renderLeaders() {
       </div>
       <div>
         <p class="muted" style="margin-top:0">${info.ok ? `الميلاد ${info.birth} · السن ${info.age} · ${info.male ? "ذكر" : "أنثى"}` : esc(info.err || "")}</p>
-        <label class="b sm" style="display:inline-flex;gap:.4rem;align-items:center">${l.photo ? "تغيير الصورة" : "إضافة صورة"} <input type="file" accept="image/*" data-photo></label>
+        <label class="b sm">${l.photo ? "تغيير الصورة" : "إضافة صورة"} <input type="file" accept="image/*" data-photo></label>
         ${l.photo ? `<button class="b sm d" type="button" data-act="delPhoto">حذف الصورة</button>` : ""}
         <p class="muted">تُقص الصورة تلقائياً على مقاس خانة الصورة في الاستمارة.</p>
       </div>
@@ -2684,7 +2728,7 @@ function renderRegs() {
   $("#regsDone").innerHTML = done.map(r => `<div class="card" data-rid="${esc(r.id)}" style="margin:.5rem 0">${head(r)}
     <p style="margin:.4rem 0">رقم التسجيل <b class="ltr">${esc(r.regNo)}</b> · ${fmtDate(r.regDate)}${r.proof ? "" : ' <span class="tag w">بدون إثبات</span>'}</p>
     <div class="row">${fileBtns}${r.proof ? `<button class="b sm" type="button" data-ract="proof">الإثبات</button>` : ""}
-      <label class="b sm" style="display:inline-flex;gap:.4rem;align-items:center">${r.proof ? "استبدال الإثبات" : "إرفاق إثبات"} <input type="file" accept="image/*,application/pdf" data-rproof></label></div></div>`).join("") || `<p class="muted">لا يوجد.</p>`;
+      <label class="b sm">${r.proof ? "استبدال الإثبات" : "إرفاق إثبات"} <input type="file" accept="image/*,application/pdf" data-rproof></label></div></div>`).join("") || `<p class="muted">لا يوجد.</p>`;
   // a redraw (another user's change arriving) keeps what was being typed or picked
   for (const form of document.querySelectorAll("#regsPending [data-rconfirm]")) {
     const d = REG_DRAFT.get(form.closest("[data-rid]").dataset.rid); if (!d) continue;
@@ -2993,7 +3037,7 @@ function renderSettings() {
     const info = t ? `${esc(saved ? saved.name : g === "M" ? "القالب المدمج (template.docx)" : "القالب المدمج (girls-template.docx)")} — ${t.rows} صف للأعضاء ` + (t.problems.length ? `<span class="tag e">${esc(t.problems.join("، "))}</span>` : `<span class="tag ok">كل الحقول موجودة</span>`)
       : `<span class="tag w">لم يتم تحميل قالب ${GENDER_LABEL[g]} بعد</span>`;
     return `<div class="row" style="margin-bottom:.6rem"><b style="min-width:4rem">${GENDER_LABEL[g]}</b><span>${info}</span>
-      <label class="b sm" style="display:inline-flex;gap:.4rem;align-items:center">تحميل قالب (.docx) <input type="file" accept=".docx" data-tplg="${g}"></label>
+      <label class="b sm">تحميل قالب (.docx) <input type="file" accept=".docx" data-tplg="${g}"></label>
       ${saved ? `<button class="b sm d" type="button" data-tplreset="${g}">الرجوع للقالب المدمج</button>` : ""}</div>`;
   };
   $("#tplBox").innerHTML = tplRow(VIEW_G);
@@ -3090,6 +3134,15 @@ async function initTemplate() {
   if (problems.length) showGlobal(problems.map(p => ["e", p]));
 }
 $$("nav [role=tab]").forEach(b => b.addEventListener("click", () => showTab(b.dataset.tab)));
+/* card view of wide tables on phones: each cell carries its column's name (shown by CSS before the value) */
+function labelCells() {
+  for (const t of $$(".tablewrap table")) {
+    const heads = $$("thead th", t).map(th => th.textContent.trim());
+    for (const tr of $$("tbody tr", t)) [...tr.children].forEach((td, i) => { if (heads[i] && td.dataset.label !== heads[i]) td.dataset.label = heads[i]; });
+  }
+}
+let labelQueued = false;
+new MutationObserver(() => { if (!labelQueued) { labelQueued = true; requestAnimationFrame(() => { labelQueued = false; labelCells(); }); } }).observe(document.querySelector("main"), { childList: true, subtree: true });
 /* username + PIN login (GitHub page) */
 const PIN_ERR = { BAD_LOGIN: "اسم المستخدم أو الرقم السرى غير صحيح", TOO_MANY: "محاولات كثيرة — حاول بعد قليل", LOCKED: "تم إيقاف الدخول مؤقتاً بعد محاولات خاطئة — حاول بعد {n} دقيقة" };
 function showPinLogin() {
