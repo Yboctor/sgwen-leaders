@@ -759,6 +759,9 @@ async function loadTemplate(bytes, name) {
    Database
    ============================================================ */
 const STAGES = ["براعم", "أشبال", "كشافة", "كشاف متقدم", "جوالة"];
+/* display only: the stored and printed name stays the official one */
+const STAGE_LABEL = { "كشاف متقدم": "مرشحين" };
+const stageLabel = s => STAGE_LABEL[s] || s;
 const GROUP_STAGE = "قادة مجموعات";
 function defaultBandsF() {
   const b = (stage, min, max, maxMembers, minMembers, extra = {}) => ({ stage, min, max, maxMembers, minMembers, perLeader: null, asstAbove: 18, splitMin: null, ...extra });
@@ -1905,7 +1908,7 @@ function renderMembers() {
   const filter = $("#memFilter").value;
   const stSel = $("#memStage"), stages = memAll() ? [...new Set([...bandsOf("M"), ...bandsOf("F")].map(b => b.stage))] : bandsOf(VIEW_G).map(b => b.stage);
   const stageF = stages.includes(stSel.value) || stSel.value === "__none" ? stSel.value : "";
-  stSel.innerHTML = `<option value="">كل المراحل</option>` + stages.map(x => `<option${x === stageF ? " selected" : ""}>${esc(x)}</option>`).join("") + `<option value="__none"${stageF === "__none" ? " selected" : ""}>خارج المراحل / بيانات ناقصة</option>`;
+  stSel.innerHTML = `<option value="">كل المراحل</option>` + stages.map(x => `<option value="${esc(x)}"${x === stageF ? " selected" : ""}>${esc(stageLabel(x))}</option>`).join("") + `<option value="__none"${stageF === "__none" ? " selected" : ""}>خارج المراحل / بيانات ناقصة</option>`;
   const rows = [];
   let shown = 0;
   db.members.forEach((m, i) => {
@@ -1932,7 +1935,7 @@ function renderMembers() {
 function stageCell(st) {
   const gtag = st.gender === "F" ? `<span class="tag">بنات</span> ` : "";
   const p = st.problems.length ? `<span class="tag e" title="${esc(st.problems.join("، "))}">⚠ ${esc(st.problems[0])}</span>` : "";
-  return gtag + (st.stage ? `<span class="tag">${esc(st.stage)}</span> ` : "") + p;
+  return gtag + (st.stage ? `<span class="tag">${esc(stageLabel(st.stage))}</span> ` : "") + p;
 }
 $("#memBody").addEventListener("change", e => {
   const tr = e.target.closest("tr[data-id]"); if (!tr) return;
@@ -2943,7 +2946,7 @@ function teamCard(t, g, stages, numOpts, un) {
   return `<div class="team" data-id="${t.id}">
     <h3>${esc(teamLabel(t))} ${isGroup ? "" : `<span class="tag">${ms.length} عضو</span>`}</h3>
     <div class="grid" style="grid-template-columns:1fr 1fr">
-      <label class="f">المرحلة<select data-tk="stage">${stages.map(s => `<option${s === t.stage ? " selected" : ""}>${esc(s)}</option>`).join("")}</select></label>
+      <label class="f">المرحلة<select data-tk="stage">${stages.map(s => `<option value="${esc(s)}"${s === t.stage ? " selected" : ""}>${esc(stageLabel(s))}</option>`).join("")}</select></label>
       <label class="f">رقم ${isGroup ? "الاستمارة" : "الفريق"}<select data-tk="number">${numOpts.map(n => `<option${String(t.number) === n ? " selected" : ""}>${n}</option>`).join("")}</select></label>
       ${(() => { const ga = isGroup ? groupAllowance(g) : null;
         return `<label class="f">${isGroup ? "قائد المجموعة" : "القائد"}${leaderSelect("leaderId", t.leaderId, t, isGroup && ga.allowed < 1)}</label>
@@ -2958,7 +2961,7 @@ function teamCard(t, g, stages, numOpts, un) {
         ${same ? '<span class="tag ok">نفس القادة</span>' : '<button class="b sm" type="button" data-act="useHist">استخدمهم</button>'}</p>`; })()}
     <ul class="msgs">${warns.map(([k, s]) => `<li class="${k}">${esc(s)}</li>`).join("")}</ul>
     ${isGroup ? "" : `<div class="members"><table><thead><tr><th>الاسم</th><th>السن</th><th>نقل إلى</th></tr></thead><tbody>
-      ${ms.map(m => { const st = memberStatus(m); return `<tr data-mid="${m.id}"><td><span data-notr>${esc(clean(m.name))}</span>${st.stage !== t.stage ? ` <span class="tag w">${esc(st.stage || "؟")}</span>` : ""}${m.lastUnit && normAr(m.lastUnit.stage) !== normAr(t.stage) ? ` <span class="tag">صاعد من ${esc(teamLabel(m.lastUnit))}</span>` : m.lastUnit && m.lastUnit.number !== t.number ? ` <span class="tag">كان في ${esc(teamLabel(m.lastUnit))}</span>` : ""}</td><td class="num">${st.info.ok ? st.info.age : "؟"}</td>
+      ${ms.map(m => { const st = memberStatus(m); return `<tr data-mid="${m.id}"><td><span data-notr>${esc(clean(m.name))}</span>${st.stage !== t.stage ? ` <span class="tag w">${esc(stageLabel(st.stage || "؟"))}</span>` : ""}${m.lastUnit && normAr(m.lastUnit.stage) !== normAr(t.stage) ? ` <span class="tag">صاعد من ${esc(teamLabel(m.lastUnit))}</span>` : m.lastUnit && m.lastUnit.number !== t.number ? ` <span class="tag">كان في ${esc(teamLabel(m.lastUnit))}</span>` : ""}</td><td class="num">${st.info.ok ? st.info.age : "؟"}</td>
         <td><select data-move><option value="${t.id}">—</option>${sameStage.map(x => `<option value="${x.id}">${esc(teamLabel(x))}</option>`).join("")}<option value="">إخراج من الفريق</option></select></td></tr>`; }).join("")}
     </tbody></table></div>
     ${un.length ? `<label class="f">إضافة عضو غير موزع<select data-add><option value="">—</option>${un.map(m => `<option value="${m.id}">${esc(clean(m.name))} (${personInfo(m).age})</option>`).join("")}</select></label>` : ""}`}
