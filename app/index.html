@@ -1885,7 +1885,7 @@ function matchTroop(v) {
   const t = clean(v); if (!t) return "";
   return TROOPS().find(x => normAr(x) === normAr(t)) || TROOPS().find(x => TROOP_ALIASES[x]?.test(t)) || "";
 }
-const SERVICE_ROLES = ["براعم", "أشبال و زهرات", "كشافة و مرشدات", "جوالة"];
+const SERVICE_ROLES = ["براعم", "أشبال و زهرات", "كشافة و مرشدات", "جوالة", "قادة مجاميع و مساعديهم", "هيئة فنية (شعب-تدريب)"]; // admin only: not on the forms
 /* display only: the combined section shows as أشبال for boys and زهرات for girls */
 const combinedLabel = (o, g) => o === "أشبال و زهرات" && g ? (g === "F" ? "زهرات" : "أشبال") : o; // الخدمة الحالية (leaders; not on the forms)
 const TROOPS = () => (db.settings.troops?.length ? db.settings.troops : ["St Gabriel", "Keyama"]);
