@@ -221,7 +221,7 @@ dialog h1{font-size:1.15rem;margin:0 0 .4rem}
 
 <script>
 "use strict";
-const OPTIONS = {"jobSector": ["قطاع حكومى", "قطاع خاص", "قطاع عام", "قطاع أعمال", "لا يوجد", "بالمعاش"], "scoutQual": ["لا يوجد", "تحت التأهيل", "الأولية", "مساعد قائد وحده كشفية", "قائد وحده كشفية (الخشبية)", "مساعد قائد تدريب كشفي (الأهلية)", "قائد تدريب كشفي (الدولية)"], "studies": ["لا يوجد", "الأولية", "دراسة مساعد قائد وحده كشفية", "دراسة قائد وحده كشفية (الخشبية)", "دراسة مساعد قائد التدريب كشفى (الأهلية)", "دراسة قائد تدريب كشفى (الدولية)"], "currentRole": ["قائد مجموعة / مساعد", "براعم", "أشبال", "زهرات", "كشافة", "مرشدات", "كشاف متقدم", "مرشدات متقدمات", "جوالة", "جوالات"], "troopTag": ["St Gabriel", "Keyama"]};
+const OPTIONS = {"jobSector": ["قطاع حكومى", "قطاع خاص", "قطاع عام", "قطاع أعمال", "لا يوجد", "بالمعاش"], "scoutQual": ["لا يوجد", "تحت التأهيل", "الأولية", "مساعد قائد وحده كشفية", "قائد وحده كشفية (الخشبية)", "مساعد قائد تدريب كشفي (الأهلية)", "قائد تدريب كشفي (الدولية)"], "studies": ["لا يوجد", "الأولية", "دراسة مساعد قائد وحده كشفية", "دراسة قائد وحده كشفية (الخشبية)", "دراسة مساعد قائد التدريب كشفى (الأهلية)", "دراسة قائد تدريب كشفى (الدولية)"], "currentRole": [["براعم", "Bourgeons (براعم)"], ["أشبال و زهرات", "Louveteaux & Jeanettes (أشبال و زهرات)"], ["كشافة و مرشدات", "Guides & Scouts (كشافة و مرشدات)"], ["جوالة", "Rovers (جوالة)"]], "troopTag": ["St Gabriel", "Keyama"]};
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const digits = s => String(s ?? "").replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x6f0)).replace(/\D/g, "");
@@ -295,7 +295,7 @@ document.addEventListener("change", async e => {
   try { const blob = await certBlob(f); if (k === "cur") CERT_CUR = blob; else OLDQ[+k].file = blob; renderQuals(); }
   catch (err) { say($("#submitMsg"), "e", err.message || "تعذرت قراءة الشهادة"); }
 });
-for (const sel of document.querySelectorAll("select[data-opts]")) sel.innerHTML = `<option value="">—</option>` + (OPTIONS[sel.dataset.opts] || []).map(o => `<option>${esc(o)}</option>`).join("");
+for (const sel of document.querySelectorAll("select[data-opts]")) sel.innerHTML = `<option value="">—</option>` + (OPTIONS[sel.dataset.opts] || []).map(o => Array.isArray(o) ? `<option value="${esc(o[0])}">${esc(o[1])}</option>` : `<option>${esc(o)}</option>`).join("");
 function rowsHtml(kind, list) {
   const keys = kind === "studies" ? ["course", "date", "place", "notes"] : ["name", "date", "place", "notes"];
   return [0, 1].map(i => { const x = list?.[i] || {};
@@ -349,7 +349,12 @@ function saveLogin(nid, mobile) { try { localStorage.setItem(LOGIN_KEY, JSON.str
 function forgetLogin() { try { localStorage.removeItem(LOGIN_KEY); } catch (e) {} }
 function savedLogin() { try { const v = JSON.parse(localStorage.getItem(LOGIN_KEY) || "null"); if (v?.nid && v.mobile && v.until > Date.now()) return v; } catch (e) {} forgetLogin(); return null; }
 $("#btnLogout").addEventListener("click", () => { forgetLogin(); location.reload(); });
+/* a link from the secretariat carries the national ID (?nid=…): run the search for it, so the leader only types the mobile on file.
+   The ID is taken out of the address bar right away; it wins over a remembered login on this device. */
+const LINK_NID = digits(new URLSearchParams(location.search).get("nid") || "");
+if (LINK_NID) history.replaceState(null, "", location.pathname);
 (async () => {
+  if (LINK_NID && nidInfo(LINK_NID)) { $("#formCheck").elements.nid.value = LINK_NID; $("#formCheck").requestSubmit(); return; }
   const s = savedLogin(); if (!s) return;
   say($("#lookupMsg"), "i", "جارٍ فتح بياناتك…");
   try {
