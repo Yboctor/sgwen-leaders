@@ -1486,7 +1486,7 @@ async function generateGirlsDocx(team, tpl) {
     put(P, "g.leader.qualification", join(l.qualification, fmtDateAr(l.qualDate), l.gradFrom), "المؤهل");
     put(P, "g.leader.job", join(l.job, l.jobSector), "الوظيفة");
     put(P, "g.leader.scoutQual", join(l.scoutQual, fmtDateAr(l.scoutQualDate)), "المؤهل الكشفى");
-    put(P, "g.leader.mission", isGroup ? (isA ? "مساعدة قائدة مجموعة" : "قائدة مجموعة") : `${isA ? "مساعدة قائدة" : "قائدة"} فريق ${team.stage} ${toArabic(team.number || "")}`, "المهمة");
+    put(P, "g.leader.mission", isGroup ? (isA ? "مساعدة قائدة مجموعة" : "قائدة مجموعة") : `${isA ? "مساعدة قائدة" : "قائدة"} فريق ${combinedLabel(team.stage, team.gender)} ${toArabic(team.number || "")}`, "المهمة");
     put(P, "g.year", regYearText().replace(/\s*\/\s*/, "-"), "عام التسجيل");
   });
   if (!isGroup) {
@@ -1498,8 +1498,8 @@ async function generateGirlsDocx(team, tpl) {
     put(T, "g.team.fax", toArabic(digitsOnly(S.bodyFax || "")), "الفاكس");
     put(T, "g.team.email", clean(S.bodyEmail), "البريد الالكتروني");
     put(T, "g.team.web", clean(S.bodyWeb), "الموقع الالكتروني");
-    put(T, "g.team.name", [team.stage, clean(S.teamNameF), toArabic(team.number || "")].filter(Boolean).join(" - "), "اسم الفريق");
-    put(T, "g.team.stage", team.stage, "المرحلة الارشادية");
+    put(T, "g.team.name", [combinedLabel(team.stage, team.gender), clean(S.teamNameF), toArabic(team.number || "")].filter(Boolean).join(" - "), "اسم الفريق");
+    put(T, "g.team.stage", combinedLabel(team.stage, team.gender), "المرحلة الارشادية");
     put(T, "g.team.hq", S.hq, "عنوان مقر الفريق");
     put(T, "g.team.leader", clean(leader.nameAr), "اسم القائدة");
     if (asst) put(T, "g.team.asst1", clean(asst.nameAr), "اسم المساعدة 1");
@@ -1555,7 +1555,7 @@ async function generateTeamDocx(team) {
     put(seg, LEADER_FIELDS.role, rv.role, "صفة الاستمارة");
     put(seg, LEADER_FIELDS.position, rv.position, "المهمة");
     put(seg, LEADER_FIELDS.missionLevel, rv.missionLevel, "مستوى المهمة");
-    put(seg, LEADER_FIELDS.stage, team.stage, "المرحلة الكشفية");
+    put(seg, LEADER_FIELDS.stage, combinedLabel(team.stage, team.gender), "المرحلة الكشفية");
     const info = nidInfo(l.nid);
     if (info.ok) {
       put(seg, LEADER_FIELDS.gender, info.male ? "ذكر" : "أنثى", "النوع");
@@ -1602,8 +1602,8 @@ async function generateTeamDocx(team) {
 
   if (!isGroup) {
     const T = a.segs.team;
-    put(T, TEAM_FIELDS.titleStage, team.stage, "مرحلة الاستمارة");
-    put(T, TEAM_FIELDS.stage, team.stage, "مرحلة الفريق");
+    put(T, TEAM_FIELDS.titleStage, combinedLabel(team.stage, team.gender), "مرحلة الاستمارة");
+    put(T, TEAM_FIELDS.stage, combinedLabel(team.stage, team.gender), "مرحلة الفريق");
     put(T, TEAM_FIELDS.number, String(team.number || ""), "رقم الفريق");
     put(T, TEAM_FIELDS.teamName, S.teamName, "اسم الهيئة / الفريق");
     put(T, TEAM_FIELDS.hq, S.hq, "عنوان مقر الفريق");
@@ -1885,7 +1885,9 @@ function matchTroop(v) {
   const t = clean(v); if (!t) return "";
   return TROOPS().find(x => normAr(x) === normAr(t)) || TROOPS().find(x => TROOP_ALIASES[x]?.test(t)) || "";
 }
-const SERVICE_ROLES = ["براعم", "أشبال و زهرات", "كشافة و مرشدات", "جوالة"]; // الخدمة الحالية (leaders; not on the forms)
+const SERVICE_ROLES = ["براعم", "أشبال و زهرات", "كشافة و مرشدات", "جوالة"];
+/* display only: the combined section shows as أشبال for boys and زهرات for girls */
+const combinedLabel = (o, g) => o === "أشبال و زهرات" && g ? (g === "F" ? "زهرات" : "أشبال") : o; // الخدمة الحالية (leaders; not on the forms)
 const TROOPS = () => (db.settings.troops?.length ? db.settings.troops : ["St Gabriel", "Keyama"]);
 const troopOptions = v => (isLeader() && SV.troops.length ? "" : `<option value="">—</option>`) + [...new Set([...myTroops(), v].filter(Boolean))].map(t => `<option${t === v ? " selected" : ""}>${esc(t)}</option>`).join("");
 /* the members filters (search, problems / unassigned / inactive, boys-girls-all, section, troop): one test for the table and the export */
@@ -2390,7 +2392,7 @@ function renderLeaders() {
       ${inputHtml("scoutQualDate", l.scoutQualDate, "تاريخ إصدار المؤهل", 'type="date"')}
       ${inputHtml("troop", l.troop, "الفرقة الكشفية التابع لها", `placeholder="${esc(db.settings.leaderTroop)}"`)}
       <label class="f">المجموعة <span class="muted" style="font-size:.8em">(للتنظيم فقط — لا يظهر فى الاستمارة)</span><select data-k="troopTag">${troopOptions(l.troopTag || "")}</select></label>
-      <label class="f">الخدمة الحالية <span class="muted" style="font-size:.8em">(للتنظيم فقط)</span><select data-k="currentRole"><option value="">—</option>${[...new Set([l.currentRole, ...SERVICE_ROLES].filter(Boolean))].map(o => `<option${o === l.currentRole ? " selected" : ""}>${esc(o)}</option>`).join("")}</select></label>
+      <label class="f">الخدمة الحالية <span class="muted" style="font-size:.8em">(للتنظيم فقط)</span><select data-k="currentRole"><option value="">—</option>${[...new Set([l.currentRole, ...SERVICE_ROLES].filter(Boolean))].map(o => `<option value="${esc(o)}"${o === l.currentRole ? " selected" : ""}>${esc(combinedLabel(o, leaderGender(l)))}</option>`).join("")}</select></label>
       ${inputHtml("body", l.body, "الهيئة المشرفة", `placeholder="${esc(db.settings.leaderBody)}"`)}
     </div>
     <div class="row" style="align-items:center;gap:.5rem;margin:.5rem 0"><b>شهادة آخر مؤهل:</b> ${certHtml(l.scoutQualCert, "cur")}
